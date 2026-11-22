@@ -1,0 +1,147 @@
+triviaqa: 0 saved, 100 remaining
+triviaqa: 1/100 (qb_8684, 1 rounds, 6 calls, 15.9s, $0.00013)
+triviaqa: 2/100 (qz_1230, 1 rounds, 6 calls, 22.4s, $0.00016)
+triviaqa: 3/100 (qw_6702, 1 rounds, 6 calls, 25.4s, $0.00018)
+triviaqa: 4/100 (qz_2713, 1 rounds, 6 calls, 20.2s, $0.00015)
+triviaqa: 5/100 (qb_10037, 2 rounds, 12 calls, 48.2s, $0.00041)
+triviaqa: 6/100 (odql_4393, 2 rounds, 11 calls, 49.7s, $0.00043)
+triviaqa: 7/100 (bb_6487, 2 rounds, 11 calls, 53.3s, $0.00041)
+triviaqa: 8/100 (qf_158, 2 rounds, 12 calls, 62.8s, $0.00051)
+triviaqa: 9/100 (bb_6043, 1 rounds, 6 calls, 19.4s, $0.00015)
+triviaqa: 10/100 (qz_2355, 2 rounds, 12 calls, 57.1s, $0.00047)
+triviaqa: 11/100 (dpql_4093, 3 rounds, 18 calls, 88.6s, $0.00082)
+triviaqa: 12/100 (odql_12046, 3 rounds, 17 calls, 75.4s, $0.00066)
+triviaqa: 13/100 (odql_13742, 2 rounds, 12 calls, 58.6s, $0.00051)
+triviaqa: 14/100 (sfq_11200, 2 rounds, 12 calls, 48.8s, $0.00042)
+triviaqa: 15/100 (tc_1020, 1 rounds, 6 calls, 21.3s, $0.00015)
+triviaqa: 16/100 (odql_4299, 2 rounds, 12 calls, 60.5s, $0.00047)
+triviaqa: 17/100 (wh_810, 1 rounds, 6 calls, 21.1s, $0.00015)
+triviaqa: 18/100 (jp_2281, 1 rounds, 6 calls, 16.5s, $0.00014)
+triviaqa: 19/100 (bb_2650, 3 rounds, 18 calls, 82.0s, $0.00078)
+triviaqa: 20/100 (sfq_16444, 2 rounds, 11 calls, 51.3s, $0.00041)
+triviaqa: 21/100 (odql_11832, 2 rounds, 11 calls, 57.6s, $0.00045)
+triviaqa: 22/100 (sfq_11822, 2 rounds, 12 calls, 51.0s, $0.00046)
+triviaqa: 23/100 (wh_157, 2 rounds, 12 calls, 54.5s, $0.00049)
+triviaqa: 24/100 (bb_5317, 2 rounds, 12 calls, 58.3s, $0.00049)
+triviaqa: 25/100 (qb_7169, 2 rounds, 12 calls, 43.9s, $0.00039)
+triviaqa: 26/100 (sfq_876, 2 rounds, 11 calls, 41.9s, $0.00034)
+triviaqa: 27/100 (odql_14025, 1 rounds, 6 calls, 18.6s, $0.00015)
+triviaqa: 28/100 (qb_8569, 2 rounds, 12 calls, 55.8s, $0.00048)
+triviaqa: 29/100 (qw_7343, 3 rounds, 17 calls, 77.4s, $0.00072)
+triviaqa: 30/100 (jp_1782, 2 rounds, 12 calls, 69.1s, $0.00055)
+triviaqa: 31/100 (qb_4780, 1 rounds, 6 calls, 21.9s, $0.00018)
+triviaqa: 32/100 (qw_10192, 1 rounds, 6 calls, 20.0s, $0.00015)
+triviaqa: 33/100 (jp_2987, 2 rounds, 12 calls, 57.5s, $0.00047)
+triviaqa: 34/100 (qw_4450, 2 rounds, 12 calls, 52.8s, $0.00047)
+triviaqa: 35/100 (odql_5535, 2 rounds, 12 calls, 43.5s, $0.00038)
+triviaqa: 36/100 (sfq_18214, 2 rounds, 12 calls, 64.6s, $0.00049)
+triviaqa: 37/100 (bt_2759, 2 rounds, 12 calls, 61.1s, $0.00052)
+triviaqa: 38/100 (qb_3378, 2 rounds, 11 calls, 41.6s, $0.00033)
+triviaqa: 39/100 (odql_9698, 2 rounds, 11 calls, 51.4s, $0.00040)
+triviaqa: 40/100 (odql_2538, 3 rounds, 18 calls, 91.4s, $0.00086)
+triviaqa: 41/100 (bb_1513, 2 rounds, 12 calls, 66.3s, $0.00054)
+triviaqa: 42/100 (qw_9338, 2 rounds, 12 calls, 45.5s, $0.00041)
+triviaqa: 43/100 (bb_8079, 2 rounds, 12 calls, 43.3s, $0.00040)
+triviaqa: 44/100 (sfq_4647, 2 rounds, 11 calls, 40.1s, $0.00033)
+triviaqa: 45/100 (sfq_1937, 1 rounds, 6 calls, 19.9s, $0.00015)
+triviaqa: 46/100 (qb_8316, 2 rounds, 12 calls, 53.7s, $0.00047)
+triviaqa: 47/100 (qw_7352, 2 rounds, 12 calls, 56.0s, $0.00046)
+triviaqa: 48/100 (qz_5918, 3 rounds, 18 calls, 100.9s, $0.00092)
+triviaqa: 49/100 (qw_4963, 1 rounds, 6 calls, 20.7s, $0.00015)
+triviaqa: 50/100 (wh_1264, 2 rounds, 12 calls, 64.8s, $0.00054)
+triviaqa: 51/100 (bb_4382, 2 rounds, 11 calls, 47.7s, $0.00037)
+triviaqa: 52/100 (sfq_223, 2 rounds, 12 calls, 55.3s, $0.00049)
+triviaqa: 53/100 (sfq_2885, 2 rounds, 12 calls, 61.2s, $0.00049)
+triviaqa: 54/100 (qg_1363, 2 rounds, 12 calls, 54.6s, $0.00047)
+triviaqa: 55/100 (sfq_17180, 3 rounds, 18 calls, 100.2s, $0.00089)
+triviaqa: 56/100 (qb_3624, 1 rounds, 6 calls, 25.4s, $0.00018)
+triviaqa: 57/100 (bt_4087, 3 rounds, 18 calls, 105.0s, $0.00091)
+triviaqa: 58/100 (qg_3389, 2 rounds, 12 calls, 48.3s, $0.00045)
+triviaqa: 59/100 (sfq_4432, 1 rounds, 6 calls, 20.2s, $0.00015)
+triviaqa: 60/100 (odql_15015, 2 rounds, 12 calls, 52.6s, $0.00043)
+triviaqa: 61/100 (qf_1530, 2 rounds, 12 calls, 66.0s, $0.00050)
+triviaqa: 62/100 (odql_2233, 2 rounds, 12 calls, 51.1s, $0.00043)
+triviaqa: 63/100 (sfq_18647, 2 rounds, 12 calls, 49.2s, $0.00042)
+triviaqa: 64/100 (qw_744, 2 rounds, 12 calls, 51.9s, $0.00044)
+Traceback (most recent call last):
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 154, in complete
+    with urllib.request.urlopen(request, timeout=180) as response:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 525, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 634, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 563, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.11/urllib/request.py", line 643, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 451: Unknown
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 160, in <module>
+    rdg.main()
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 289, in main
+    evaluate(args)
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 225, in evaluate
+    e, (result, seconds) = futures[future], future.result()
+                                            ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 219, in run_one
+    return debate_gating(example, llm, args.threshold, args.max_rounds), \
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 149, in agreement_gating
+    records = multi_agent_debate(example['question'], docs, generator, num_rounds=max_rounds)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 104, in multi_agent_debate
+    outputs.append(agent_response(query, document, generator, history))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 47, in agent_response
+    output = call_llm(prompt, generator)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 14, in call_llm
+    return generator(prompt, max_new_tokens)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/aggreement_gate_v1.py", line 144, in generator
+    out = llm([prompt], 'agreement_gate_v1')[0]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 181, in __call__
+    return list(self.pool.map(lambda p: self.complete(p, stage), prompts))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.11/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 181, in <lambda>
+    return list(self.pool.map(lambda p: self.complete(p, stage), prompts))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/lucas/cs646/Gated-MADAMRAG/methods/gating-after-document-agent-lucas/DebateGating/run_debate_gating.py", line 162, in complete
+    raise RuntimeError(f'{stage}: API error {exc}: '
+RuntimeError: agreement_gate_v1: API error HTTP Error 451: Unknown: {"code":20021,"message":"It appears to contain prohibited or sensitive content. Please adjust your input and try again.","data":null}

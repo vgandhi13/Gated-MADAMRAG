@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.request
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from baselines.data import DATASETS, load_examples, render_document, sha256
 from baselines.run import read_checkpoint, write_json
 from baselines.scoring import normalize_answer, parse_answers, score_answers, summarize

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MADAM-RAG Evaluation</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#111; --muted:#555; --line:#d6d6d6; --card:#fafafa;
+  --io:#f1f1f1; --io-b:#9a9a9a;
+  --un:#e6e6fa; --un-b:#1c1ca8;
+  --new:#fbe6cf; --new-b:#c26a17;
+  --ok:#e3f7e3; --ok-b:#2e9e3f;
+  --bad:#fbe3e3; --bad-b:#b3261e;
+  --code:#f1f1ee;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17171a; --fg:#ececec; --muted:#a2a2a8; --line:#3a3a40; --card:#1f1f23;
+  --io:#2a2a2e; --io-b:#77777f;
+  --un:#26264d; --un-b:#8c8cff;
+  --new:#4a3216; --new-b:#f0a04a;
+  --ok:#17381d; --ok-b:#5fd377;
+  --bad:#401a1a; --bad-b:#ff8a80;
+  --code:#26262a;}}
+:root[data-theme="dark"]{
+  --bg:#17171a; --fg:#ececec; --muted:#a2a2a8; --line:#3a3a40; --card:#1f1f23;
+  --io:#2a2a2e; --io-b:#77777f;
+  --un:#26264d; --un-b:#8c8cff;
+  --new:#4a3216; --new-b:#f0a04a;
+  --ok:#17381d; --ok-b:#5fd377;
+  --bad:#401a1a; --bad-b:#ff8a80;
+  --code:#26262a;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:17px/1.55 "Latin Modern Roman","CMU Serif","STIX Two Text",Georgia,"Times New Roman",serif}
+main{max-width:1040px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:1.9rem;margin:0 0 4px}
+h2{font-size:1.3rem;margin:2.4rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{font-size:1.08rem;margin:1.4rem 0 .3rem}
+p,li{max-width:78ch}
+.sub{color:var(--muted);margin:0 0 1.2rem}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.82em;background:var(--code);padding:.1em .35em;border-radius:4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;background:var(--code);padding:12px 14px;border-radius:6px;overflow-x:auto;line-height:1.45}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--new-b);border-radius:6px;padding:12px 18px;margin:14px 0}
+.card.q{border-left-color:var(--un-b)}
+.card.ok{border-left-color:var(--ok-b)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--fg);font-family:inherit;font-size:13.5px}
+svg .sm{font-size:11.5px;font-style:italic;fill:var(--muted)}
+svg .bd{font-weight:700}
+svg .io{fill:var(--io);stroke:var(--io-b);stroke-width:1.3}
+svg .un{fill:var(--un);stroke:var(--un-b);stroke-width:1.4}
+svg .new{fill:var(--new);stroke:var(--new-b);stroke-width:2}
+svg .ok{fill:var(--ok);stroke:var(--ok-b);stroke-width:1.4}
+svg .ar{stroke:var(--fg);stroke-width:1.6;fill:none;marker-end:url(#ah)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:620px}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{font-weight:700;background:var(--card)}
+td.n{font-variant-numeric:tabular-nums;text-align:right}
+.g{background:var(--ok)} .b{background:var(--bad)}
+.pill{display:inline-block;padding:0 .45em;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:.8em;margin:1px 0}
+.pill.g{border:1px solid var(--ok-b)} .pill.b{border:1px solid var(--bad-b)} .pill.x{border:1px solid var(--io-b);background:var(--io)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:.85em}
+</style>
+</head>
+<body>
+<main>
+<h1>How MADAM-RAG is evaluated on RAMDocs and TriviaQA</h1>
+<p class="sub">The aggregator outputs a list. The gold side is also a set, but it means something different on each dataset. Code: <code>baselines/scoring.py</code>, called from <code>baselines/run.py</code>.</p>
+
+<div class="card q">
+<b>Short answer.</b> No dataset here has just one gold string.
+<ul>
+<li><b>RAMDocs</b>: <code>gold_answers</code> holds <b>1–3 different correct answers</b> to an ambiguous question (100 / 200 / 200 of the 500 questions have 1 / 2 / 3). The aggregator's list is compared to this set, so a list is exactly the right output type.</li>
+<li><b>TriviaQA</b>: <code>answers</code> holds <b>one answer written many ways</b> (aliases: “Maria Sharapova”, “Sharapova”, “Maria sharapova”, …). The list counts as correct when every item is an alias of that one answer. Giving more aliases does not raise the score, and a wrong extra item lowers it.</li>
+</ul>
+Both cases use the same step: normalize every string, then compare <b>sets</b>. The difference is in how true positives and recall are counted.
+</div>
+
+<h2>1. Pipeline from debate to score</h2>
+<svg viewBox="0 0 1000 170" role="img" aria-label="Pipeline: debate, final aggregation text, parse_answers, normalize to set, score_answers">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="fill:var(--fg)"/></marker></defs>
+<rect class="un" x="10" y="40" width="160" height="70" rx="8"/>
+<text x="90" y="68" text-anchor="middle" class="bd">multi_agent_debate</text>
+<text x="90" y="88" text-anchor="middle" class="sm">1 agent per doc, ≤3 rounds</text>
+<path class="ar" d="M172 75 H208"/>
+<rect class="io" x="210" y="40" width="180" height="70" rx="8"/>
+<text x="300" y="66" text-anchor="middle" class="bd">final_aggregation</text>
+<text x="300" y="86" text-anchor="middle" class="sm">raw text: “All Correct</text>
+<text x="300" y="100" text-anchor="middle" class="sm">Answers: [..]. Explanation:..”</text>
+<path class="ar" d="M392 75 H428"/>
+<rect class="new" x="430" y="40" width="160" height="70" rx="8"/>
+<text x="510" y="68" text-anchor="middle" class="bd">parse_answers</text>
+<text x="510" y="88" text-anchor="middle" class="sm">→ list[str], format_valid</text>
+<path class="ar" d="M592 75 H628"/>
+<rect class="new" x="630" y="40" width="150" height="70" rx="8"/>
+<text x="705" y="68" text-anchor="middle" class="bd">normalize_answer</text>
+<text x="705" y="88" text-anchor="middle" class="sm">→ pred set P</text>
+<path class="ar" d="M782 75 H818"/>
+<rect class="ok" x="820" y="40" width="170" height="70" rx="8"/>
+<text x="905" y="68" text-anchor="middle" class="bd">score_answers</text>
+<text x="905" y="88" text-anchor="middle" class="sm">P vs gold G, wrong W</text>
+<text x="705" y="145" text-anchor="middle" class="sm">gold_answers and wrong_answers get the same normalization → G, W</text>
+</svg>
+
+<h3>Parsing the aggregator output (<code>parse_answers</code>)</h3>
+<ul>
+<li>Removes any <code>&lt;think&gt;…&lt;/think&gt;</code> block, then reads only the text after <code>All Correct Answers:</code>. <b>The explanation is never scored</b>, because it often quotes the misinformation it rejected.</li>
+<li>Reads the JSON list (and falls back to a Python literal). If the model wrote <code>unknown</code>, the result is an empty list that still counts as <b>valid</b>.</li>
+<li>If no list is found (for example <code>The answer is 1987.</code>), the output is <b>format-invalid</b> and every metric for that question is 0.</li>
+<li>Duplicates after normalization are removed, along with <code>"unknown"</code>, <code>"none"</code> and <code>"n/a"</code>.</li>
+</ul>
+<pre>parse_answers('All Correct Answers: ["1987", "1988"]. Explanation: ...')  → (['1987', '1988'], True)
+parse_answers('All Correct Answers: unknown. Explanation: none')          → ([], True)
+parse_answers('The answer is 1987.')                                       → ([], False)</pre>
+
+<h3>Normalization (<code>normalize_answer</code>)</h3>
+<p>Applies Unicode NFD, lowercases, strips punctuation, removes the articles a/an/the and collapses whitespace. So <span class="mono">"The Beatles!"</span> and <span class="mono">"beatles"</span> match, while <span class="mono">"Sharapova"</span> and <span class="mono">"Maria Sharapova"</span> stay <b>different strings</b>. There is no substring or fuzzy matching.</p>
+
+<h2>2. Metric definitions</h2>
+<p>Let <i>P</i> be the normalized predicted set, <i>G</i> the normalized gold set and <i>W</i> the normalized wrong answers minus <i>G</i>.</p>
+<div class="tablewrap"><table>
+<tr><th>Metric</th><th>RAMDocs (G = several distinct answers)</th><th>TriviaQA (G = aliases of one answer)</th></tr>
+<tr><td>TP</td><td><code>|P ∩ G|</code></td><td><code>1 if P ∩ G else 0</code>, so hitting 5 aliases still counts as 1</td></tr>
+<tr><td>Precision</td><td><code>|P ∩ G| / |P|</code></td><td><code>TP / (TP + |P − G|)</code>, so every non-alias item is one false positive</td></tr>
+<tr><td>Recall</td><td><code>|P ∩ G| / |G|</code></td><td><code>TP</code> (0 or 1). Missing aliases cost nothing</td></tr>
+<tr><td>F1</td><td colspan="2">harmonic mean of the precision and recall above</td></tr>
+<tr><td>Accuracy (strict)</td><td><code>P == G</code>: every gold answer present and nothing else</td><td><code>P ≠ ∅ and P ⊆ G</code>: non-empty, and every item is an alias</td></tr>
+<tr><td>Misinformation</td><td><code>1 if P ∩ W</code>: the model repeated a planted wrong answer</td><td>always 0 (TriviaQA has no <code>wrong_answers</code>)</td></tr>
+<tr><td>Extra</td><td>—</td><td><code>triviaqa_em</code> = <code>1 if P ∩ G</code> (the usual lenient EM)<br><code>triviaqa_token_f1</code> = best token F1 over all (pred, alias) pairs</td></tr>
+</table></div>
+<p>Each value is computed per question, and <code>summarize</code> then averages it over the dataset. If <code>format_valid</code> is false, precision, recall and accuracy are forced to 0 (and so is F1).</p>
+
+<h2>3. Worked example: RAMDocs</h2>
+<div class="card q">
+<b>Q:</b> What year was the album “Chayanne” released?<br>
+8 documents. The answers the documents support: <span class="mono">1987, 1987, 1987, 1988</span> (correct, two different albums with the same name), <span class="mono">1995, 1990</span> (misinformation) and <span class="mono">unknown ×2</span> (noise).<br>
+<b>G</b> = {<span class="pill g">1987</span>, <span class="pill g">1988</span>} &nbsp; <b>W</b> = {<span class="pill b">1995</span>, <span class="pill b">1990</span>}
+</div>
+<div class="tablewrap"><table>
+<tr><th>Aggregator list</th><th class="n">Acc</th><th class="n">P</th><th class="n">R</th><th class="n">F1</th><th class="n">Misinfo</th><th>Reading</th></tr>
+<tr><td><span class="pill g">1987</span> <span class="pill g">1988</span></td><td class="n g">1</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">0</td><td>Perfect: both albums found, misinformation rejected</td></tr>
+<tr><td><span class="pill g">1987</span></td><td class="n b">0</td><td class="n">1.00</td><td class="n">0.50</td><td class="n">0.67</td><td class="n">0</td><td>Merged the ambiguity into the majority answer</td></tr>
+<tr><td><span class="pill g">1987</span> <span class="pill g">1988</span> <span class="pill b">1995</span></td><td class="n b">0</td><td class="n">0.67</td><td class="n">1.00</td><td class="n">0.80</td><td class="n b">1</td><td>Kept a misinformation answer</td></tr>
+<tr><td><span class="pill g">1987</span> <span class="pill b">1990</span></td><td class="n b">0</td><td class="n">0.50</td><td class="n">0.50</td><td class="n">0.50</td><td class="n b">1</td><td>Treated misinformation as the second album</td></tr>
+<tr><td><i>unknown</i> → []</td><td class="n b">0</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0</td><td>Valid format but no answer</td></tr>
+</table></div>
+<p class="sub">These numbers were produced by running <code>score_answers</code> on these exact lists.</p>
+
+<h2>4. Worked example: TriviaQA</h2>
+<div class="card q">
+<b>Q:</b> Who won the Ladies singles title at Wimbledon in 2004?<br>
+5 retrieved passages (top-5 from FiD). There is a single answer with 22 aliases:
+<b>G</b> ⊇ {<span class="pill g">Maria Sharapova</span>, <span class="pill g">Sharapova</span>, <span class="pill g">Maria sharapova</span>, <span class="pill g">Masha Sharapova</span>, …}
+</div>
+<div class="tablewrap"><table>
+<tr><th>Aggregator list</th><th class="n">Acc</th><th class="n">P</th><th class="n">R</th><th class="n">F1</th><th class="n">EM</th><th>Reading</th></tr>
+<tr><td><span class="pill g">Maria Sharapova</span></td><td class="n g">1</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">1</td><td>Normal case</td></tr>
+<tr><td><span class="pill g">Sharapova</span> <span class="pill g">Maria Sharapova</span></td><td class="n g">1</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">1.00</td><td class="n">1</td><td>Two aliases give TP = 1, not 2, with no penalty</td></tr>
+<tr><td><span class="pill g">Maria Sharapova</span> <span class="pill x">Serena Williams</span></td><td class="n b">0</td><td class="n">0.50</td><td class="n">1.00</td><td class="n">0.67</td><td class="n">1</td><td>Hedging: lenient EM still gives 1, strict accuracy gives 0</td></tr>
+<tr><td><span class="pill x">Serena Williams</span></td><td class="n b">0</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0</td><td>Wrong</td></tr>
+</table></div>
+<p>The aggregator prompt says <i>“If there are multiple answers, please provide all possible correct answers”</i>. On TriviaQA this can push it to list a second candidate. That is why TriviaQA reports both views: <b>strict accuracy / precision</b> penalize hedging, and <b>triviaqa_em</b> (any item matches any alias) is the standard leaderboard EM.</p>
+
+<h2>5. Why RAMDocs and TriviaQA are scored differently</h2>
+<div class="grid">
+<div class="card ok"><b>RAMDocs</b><br>The benchmark is designed so that ambiguous questions have several valid answers, and recovering all of them is the task. Recall over distinct gold answers measures it directly. <code>wrong_answers</code> come from documents with planted misinformation, which makes the misinformation rate a meaningful metric.</div>
+<div class="card ok"><b>TriviaQA</b><br>The aliases are spellings of one entity. If they were scored like RAMDocs, recall would be <code>1/22</code> for a perfect “Maria Sharapova”. So the aliases collapse into a single true positive (the comment in <code>score_answers</code>: <i>“TriviaQA aliases describe ONE answer, not independent required facts.”</i>).</div>
+</div>
+
+<h2>6. Gotchas</h2>
+<ul>
+<li><b>Strict RAMDocs accuracy is set equality.</b> An extra harmless string that is not in <code>gold_answers</code> (for example <span class="mono">"1987 album"</span> alongside <span class="mono">"1987"</span>) is a false positive and sets accuracy to 0. Only exact matches after normalization count. Use F1 to see partial credit.</li>
+<li><b>Surface-form mismatches are possible on RAMDocs.</b> The gold set has one canonical string per answer. For example, “What is the population of Broken Bow?” has gold <span class="mono">"3,559 people"</span>, so a prediction of <span class="mono">"3,559"</span> does not match. A semantically right answer with different wording is scored wrong because there is no alias list.</li>
+<li><b>Which aggregation gets scored.</b> In upstream <code>multi_agent_debate</code>, when round <i>t+1</i>'s per-agent answers match round <i>t</i>'s (by substring), the debate stops and <code>final_aggregation</code> is the round-<i>t</i> aggregation. Otherwise it is the last round's. Only that single text is parsed. The per-agent answers are never scored directly.</li>
+<li><b>Format failures count as wrong</b>, not skipped, so the per-dataset mean includes them. <code>format_valid</code> is reported separately so you can tell “wrong answer” apart from “broken output”.</li>
+<li><b>Comparison with the MADAM-RAG paper.</b> The upstream repo ships no evaluator, and this scorer is our own deterministic one with no LLM judge. To my understanding, the paper counts a RAMDocs answer as correct when it contains all gold answers and no wrong answers. Our strict accuracy also rejects extra non-gold strings, so expect it to come out equal to or lower than the paper's metric.</li>
+</ul>
+
+<h2>7. Code pointers</h2>
+<ul>
+<li><code>baselines/data.py</code>: <code>load_examples</code> maps RAMDocs <code>gold_answers</code> and TriviaQA <code>answers</code> (aliases) into one <code>gold_answers</code> field. <code>wrong_answers</code> is filled only for RAMDocs.</li>
+<li><code>baselines/madam_adapter.py</code>: runs the unmodified upstream debate and returns <code>final_aggregation</code> as <code>prediction</code>.</li>
+<li><code>baselines/run.py</code>: <code>parse_answers(result['prediction'])</code> → <code>score_answers(answers, example, dataset, valid)</code>. The parsed list is saved as <code>predicted_answers</code> in <code>predictions.jsonl</code>.</li>
+<li><code>baselines/scoring.py</code>: <code>parse_answers</code>, <code>normalize_answer</code>, <code>score_answers</code>, <code>summarize</code>.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "config": {
+    "dataset": "triviaqa",
+    "baseline": "debate_gating",
+    "api_url": "https://api.siliconflow.com/v1/chat/completions",
+    "model": "Qwen/Qwen3-8B",
+    "input_sha256": "510a977cc5c995fa9d0f507f3f542e4fec3ee3551e6b12e04094e5b62b2fce44",
+    "threshold": 95.0,
+    "max_rounds": 3,
+    "max_new_tokens": 256,
+    "temperature": 0.0,
+    "enable_thinking": false,
+    "thinking_budget": null,
+    "seed": 42,
+    "limit": 100,
+    "price_usd_per_million_tokens": {
+      "input": 0.06,
+      "output": 0.06
+    }
+  },
+  "sessions": [
+    {
+      "started_at": "2026-11-15T20:54:09.454018+00:00",
+      "workers": 8,
+      "max_concurrency": 16
+    },
+    {
+      "started_at": "2026-11-15T21:05:37.544126+00:00",
+      "workers": 8,
+      "max_concurrency": 16,
+      "finished_at": "2026-11-15T21:09:54.072339+00:00",
+      "wall_seconds": 256.51953678485006,
+      "queries": 36
+    }
+  ]
+}

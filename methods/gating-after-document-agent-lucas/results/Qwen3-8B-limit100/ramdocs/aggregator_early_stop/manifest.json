@@ -1,0 +1,32 @@
+{
+  "config": {
+    "dataset": "ramdocs",
+    "method": "aggregator_early_stop",
+    "kind": "early_stop",
+    "signal": "aggregator",
+    "api_url": "https://api.siliconflow.com/v1/chat/completions",
+    "model": "Qwen/Qwen3-8B",
+    "input_sha256": "c67f699c97349f00cf1bd08d1dbf8ca1d0cc38c306715c93a10a4f961dcf28b7",
+    "max_rounds": 3,
+    "max_new_tokens": 128,
+    "temperature": 0.0,
+    "enable_thinking": false,
+    "thinking_budget": null,
+    "seed": 42,
+    "limit": 100,
+    "price_usd_per_million_tokens": {
+      "input": 0.06,
+      "output": 0.06
+    }
+  },
+  "sessions": [
+    {
+      "started_at": "2026-11-21T20:53:24.445553+00:00",
+      "workers": 3,
+      "max_concurrency": 6,
+      "finished_at": "2026-11-21T21:06:23.536704+00:00",
+      "wall_seconds": 779.0905979862437,
+      "queries": 100
+    }
+  ]
+}

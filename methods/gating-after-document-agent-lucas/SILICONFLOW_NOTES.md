@@ -30,9 +30,9 @@ use for unattended runs.
 **How to set it:**
 
 ```bash
-bash scripts/run_debate_gating_baseline.sh                                 # default 3 / 6
-WORKERS=4 MAX_CONCURRENCY=8 bash scripts/run_debate_gating_baseline.sh     # faster
-WORKERS=2 MAX_CONCURRENCY=4 bash scripts/run_debate_gating_baseline.sh     # if 429s persist
+bash scripts/run_gating_benchmark.sh                                 # default 3 / 6
+WORKERS=4 MAX_CONCURRENCY=8 bash scripts/run_gating_benchmark.sh     # faster
+WORKERS=2 MAX_CONCURRENCY=4 bash scripts/run_gating_benchmark.sh     # if 429s persist
 ```
 
 Check the retry depth during a run:

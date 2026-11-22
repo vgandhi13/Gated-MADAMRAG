@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Debate Gating baseline: confidence-gated debate on SiliconFlow (Qwen/Qwen3-8B, no GPU needed).
+# Gating / early-stop benchmark on SiliconFlow (Qwen/Qwen3-8B, no GPU needed).
 #
-# By default it runs BOTH datasets (RAMDocs, then TriviaQA top-5). `--limit N` takes the
-# first N questions from EACH dataset. Extra arguments go to run_debate_gating.py
-# (see `python3 -m baselines.DebateGating.run_debate_gating --help`).
+# Runs the MADAM-RAG reference and the three methods (madam_rag, agreement_gate,
+# aggregator_early_stop, confidence_debate)
+# on RAMDocs and TriviaQA top-5. `--limit N` takes the first N
+# questions from EACH dataset. Extra arguments go to methods/gating-after-document-agent-lucas/run_benchmark.py
+# (see its --help).
 #
 # Examples (run from anywhere):
-#   bash scripts/run_debate_gating_baseline.sh --limit 5            # smoke test: 5 + 5 questions
-#   bash scripts/run_debate_gating_baseline.sh                      # full run: 500 + 500 questions
-#   bash scripts/run_debate_gating_baseline.sh --datasets ramdocs   # one dataset only
-#   bash scripts/run_debate_gating_baseline.sh --threshold 90 --max-rounds 2
-#   WORKERS=4 MAX_CONCURRENCY=8 bash scripts/run_debate_gating_baseline.sh   # fewer parallel calls
-#   OUTPUT_DIR=/some/dir bash scripts/run_debate_gating_baseline.sh          # custom results folder
+#   bash scripts/run_gating_benchmark.sh --limit 5                       # smoke test
+#   bash scripts/run_gating_benchmark.sh                                 # full: 4 runs x (500 + 500)
+#   bash scripts/run_gating_benchmark.sh --methods agreement_gate --datasets ramdocs
+#   bash scripts/run_gating_benchmark.sh --max-rounds 2
+#   WORKERS=4 MAX_CONCURRENCY=8 bash scripts/run_gating_benchmark.sh    # fewer parallel calls
+#   OUTPUT_DIR=/some/dir bash scripts/run_gating_benchmark.sh           # custom results folder
 #
-# Results: baselines/DebateGating/results/Qwen3-8B[-limitN]/<dataset>/debate_gating/
-#   (manifest.json, predictions.jsonl, metrics.json) and logs/run-*.log. A --limit run
-#   gets its own folder so it never clashes with the full run. Rerunning the same
-#   command resumes from saved predictions.
+# Results: methods/gating-after-document-agent-lucas/results/Qwen3-8B[-limitN]/<dataset>/<method>/
+#   (manifest.json, predictions.jsonl, metrics.json), report.md, and logs/run-*.log.
+#   A --limit run gets its own folder. Rerunning the same command resumes from saved predictions.
 #
 # SILICONFLOW_API_KEY may be exported or placed in .env at the repository root.
 #
 # Parallelism: requests are network-bound, so CPU is not the limit; each in-flight
 # request costs a thread (~1 MB measured, 8 MB budgeted). The real limits are free
-# RAM (so the machine never swaps or hits the OOM killer) and the API's rate limit
-# (HTTP 429, retried with backoff). Override with WORKERS / MAX_CONCURRENCY.
+# RAM and the API's rate limit (HTTP 429, retried with backoff). Override with WORKERS / MAX_CONCURRENCY.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Lenient .env reader: accepts `KEY=value`, `KEY = value`, quotes, and hyphenated
@@ -47,7 +47,8 @@ for i in "${!ARGS[@]}"; do
         --limit=*) LIMIT="-limit${ARGS[$i]#--limit=}" ;;
     esac
 done
-OUTPUT_DIR="${OUTPUT_DIR:-$ROOT/baselines/DebateGating/results/${MODEL##*/}${LIMIT}}"
+METHOD_DIR="$ROOT/methods/gating-after-document-agent-lucas"
+OUTPUT_DIR="${OUTPUT_DIR:-$METHOD_DIR/results/${MODEL##*/}${LIMIT}}"
 
 # --- Hardware-aware concurrency -------------------------------------------------
 CORES=$(nproc)
@@ -73,6 +74,6 @@ mkdir -p "$OUTPUT_DIR/logs"
 LOG="$OUTPUT_DIR/logs/run-$(date +%Y%m%d-%H%M%S).log"
 cd "$ROOT"
 # nice keeps SSH and other services responsive on a small server.
-nice -n 10 python3 -u -m baselines.DebateGating.run_debate_gating \
+nice -n 10 python3 -u "$METHOD_DIR/run_benchmark.py" \
     --model "$MODEL" --output-dir "$OUTPUT_DIR" \
     --workers "$WORKERS" --max-concurrency "$MAX_CONCURRENCY" "$@" 2>&1 | tee "$LOG"

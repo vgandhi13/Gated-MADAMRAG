@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gating vs Early Stop</title>
+<style>
+:root{
+  --bg:#fafaf8; --fg:#1d1d1b; --muted:#6a6a64; --line:#dcdcd4; --card:#fff;
+  --blue:#dbeafe; --blue-b:#3b82f6; --orange:#ffedd5; --orange-b:#ea8a1a; --grey:#ececE6; --grey-b:#9a9a90;
+  --green:#dcfce7; --green-b:#16a34a; --red:#fee2e2; --red-b:#dc2626; --code:#f1f1ec;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#161614; --fg:#ecece6; --muted:#9a9a92; --line:#33332f; --card:#1e1e1b;
+  --blue:#1e3a5f; --blue-b:#60a5fa; --orange:#4a3114; --orange-b:#f5a53c; --grey:#2a2a26; --grey-b:#77776e;
+  --green:#14391f; --green-b:#4ade80; --red:#4a1d1d; --red-b:#f87171; --code:#242421;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:2rem;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:1.35rem;margin:2.6rem 0 .6rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6rem 0 .3rem}
+p,li{max-width:74ch}
+.sub{color:var(--muted);margin:0 0 1.4rem}
+code,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.86em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;line-height:1.45}
+pre code{background:none;padding:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}
+.verdict{border-left:4px solid var(--orange-b)}
+.note{border-left:4px solid var(--blue-b)}
+.warn{border-left:4px solid var(--red-b)}
+.tablewrap{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:560px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.best td{background:var(--green)}
+.tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid}
+.tag.gate{background:var(--blue);border-color:var(--blue-b)}
+.tag.es{background:var(--orange);border-color:var(--orange-b)}
+.tag.old{background:var(--grey);border-color:var(--grey-b)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--fg);font:12px system-ui,sans-serif}
+svg .s{fill:var(--muted);font-size:11px}
+svg .b{font-weight:600}
+svg .blue{fill:var(--blue);stroke:var(--blue-b);stroke-width:1.5}
+svg .orange{fill:var(--orange);stroke:var(--orange-b);stroke-width:1.5}
+svg .grey{fill:var(--grey);stroke:var(--grey-b);stroke-width:1.5}
+svg .green{fill:var(--green);stroke:var(--green-b);stroke-width:1.5}
+svg .ln{stroke:var(--grey-b);stroke-width:1.5;fill:none}
+svg .arrow{stroke:var(--grey-b);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+.bar{height:14px;border-radius:3px;background:var(--blue-b);display:inline-block;vertical-align:middle}
+.bar.o{background:var(--orange-b)}
+.small{font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Gating vs Early Stop</h1>
+<p class="sub">What our current scripts actually do, the four methods we want to compare, and every result we have so far.
+Written 2026-11-15 · model Qwen3-8B (SiliconFlow) · RAMDocs and TriviaQA top-5.</p>
+
+<div class="card verdict">
+<strong>Verdict.</strong> Under the definitions below, <em>neither</em> existing script is a gate. Both are <strong>early stop</strong>:
+the stop check runs after <em>every</em> round, not only after round 1.
+<ul>
+<li><code>aggreement_gate_v1.py</code> is an early stop with a hybrid rule: aggregator says "one answer" <em>and</em> the agents' strings are identical, checked every round, <em>plus</em> the original "answers unchanged" rule kept.</li>
+<li><code>run_debate_gating.py</code> (the confidence one) re-checks mean confidence after every round, so it is an early stop too. It is also a different pipeline from MADAM-RAG (own prompts, evidence field, a fuse call instead of the aggregator). So its accuracy gap to MADAM-RAG mixes "different prompts" with "stop rule".</li>
+</ul>
+Neither matches panel (b) of the figure, where round 1 decides and a failed gate hands over to plain MADAM-RAG. The refactor below implements both properly, in the 2×2 of <em>{gate, early stop} × {agreement, confidence}</em>.
+</div>
+
+<h2>1. Definitions</h2>
+<div class="grid2">
+<div class="card"><span class="tag gate">Gate</span>
+<p>One decision, <strong>only after round 1</strong>. Pass: stop, answer = round-1 aggregation. Fail: run the <em>original, unmodified</em> MADAM-RAG rounds 2–3 (original prompts, original "agent answers unchanged" stop). Round 1 is reused, not repeated.</p></div>
+<div class="card"><span class="tag es">Early stop</span>
+<p>Changes MADAM-RAG's <strong>stop rule</strong>. After <em>every</em> round a signal (aggregator's agreement flag, or mean confidence) decides whether to stop. It <em>replaces</em> "agent answers unchanged". Capped at 3 rounds.</p></div>
+</div>
+
+<svg viewBox="0 0 800 300" role="img" aria-label="Timeline of where each method decides">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#9a9a90"/></marker></defs>
+<!-- row 1 original -->
+<text class="b" x="4" y="22">Original MADAM-RAG</text>
+<rect class="blue" x="130" y="30" width="170" height="38" rx="6"/><text x="215" y="53" text-anchor="middle">R1: agents + aggregator</text>
+<rect class="blue" x="330" y="30" width="170" height="38" rx="6"/><text x="415" y="53" text-anchor="middle">R2: agents (+ aggregator)</text>
+<rect class="blue" x="530" y="30" width="170" height="38" rx="6"/><text x="615" y="53" text-anchor="middle">R3: agents + aggregator</text>
+<path class="arrow" d="M300,49 H328"/><path class="arrow" d="M500,49 H528"/>
+<path class="ln" d="M415,68 v10"/><text class="s" x="415" y="92" text-anchor="middle">answers unchanged? → stop (from R2 on)</text>
+<!-- row 2 gate -->
+<text class="b" x="4" y="132">Gate</text>
+<rect class="blue" x="130" y="140" width="170" height="38" rx="6"/><text x="215" y="163" text-anchor="middle">R1: agents + aggregator</text>
+<rect class="orange" x="304" y="141" width="36" height="36" rx="4" transform="rotate(45 322 159)"/><text class="b" x="322" y="163" text-anchor="middle">G</text>
+<path class="arrow" d="M300,159 H312"/>
+<rect class="green" x="372" y="140" width="110" height="38" rx="6"/><text x="427" y="163" text-anchor="middle">pass → stop</text>
+<path class="arrow" d="M340,159 H370"/>
+<rect class="grey" x="330" y="196" width="370" height="38" rx="6"/><text x="515" y="219" text-anchor="middle">fail → original MADAM-RAG R2, R3 (own stop rule)</text>
+<path class="ln" d="M322,177 V215 H328"/><path class="arrow" d="M322,215 H328"/>
+<text class="s" x="500" y="157">decided once, after R1 only</text>
+<!-- row 3 early stop -->
+<text class="b" x="4" y="262">Early stop</text>
+<rect class="blue" x="130" y="248" width="118" height="38" rx="6"/><text x="189" y="271" text-anchor="middle">R1 + aggregator</text>
+<rect class="orange" x="258" y="249" width="34" height="34" rx="4" transform="rotate(45 275 266)"/><text class="b" x="275" y="270" text-anchor="middle">S</text>
+<rect class="blue" x="326" y="248" width="118" height="38" rx="6"/><text x="385" y="271" text-anchor="middle">R2 + aggregator</text>
+<rect class="orange" x="454" y="249" width="34" height="34" rx="4" transform="rotate(45 471 266)"/><text class="b" x="471" y="270" text-anchor="middle">S</text>
+<rect class="blue" x="522" y="248" width="118" height="38" rx="6"/><text x="581" y="271" text-anchor="middle">R3 + aggregator</text>
+<path class="arrow" d="M248,267 H256"/><path class="arrow" d="M292,267 H324"/><path class="arrow" d="M444,267 H452"/><path class="arrow" d="M488,267 H520"/>
+<text class="s" x="650" y="262">S = signal checked after</text><text class="s" x="650" y="277">every round</text>
+</svg>
+<p class="small">Blue = unchanged MADAM-RAG step · orange = new decision · green = stop · grey = fallback to original MADAM-RAG.
+"Round" = every document agent answers once, then one aggregator call (<code>n</code> agents ⇒ <code>n+1</code> calls). "Turns" in the tables below means rounds.</p>
+
+<h2>2. Audit of the current scripts</h2>
+<div class="tablewrap"><table>
+<tr><th>Script</th><th>Check runs…</th><th>Pipeline</th><th>Stop rule</th><th>Verdict</th></tr>
+<tr><td><code>run_debate_gating.py</code><br><span class="small">function <code>debate_gating</code> → should be named confidence gate</span></td>
+ <td>after every round (<code>while True</code> loop re-computes <code>gate_confidence</code>)</td>
+ <td>Own: <code>ANSWER</code>/<code>DEBATE</code>/<code>FUSE</code> prompts, evidence + confidence fields, fuse call replaces the aggregator</td>
+ <td>mean confidence ≥ 95, else debate and re-score</td>
+ <td><span class="tag es">early stop</span> <span class="tag old">not MADAM-RAG</span></td></tr>
+<tr><td><code>aggreement_gate_v1.py</code></td>
+ <td>after every round (<code>for turn in 1..3</code>)</td>
+ <td>Original MADAM-RAG prompts; V1 consensus rule prepended to the aggregator prompt. Agents run sequentially (≈54 s/query)</td>
+ <td>(a) original "answers unchanged" from R2, <em>or</em> (b) aggregator returns one answer <em>and</em> all agent answer strings are identical</td>
+ <td><span class="tag es">early stop</span> (hybrid with the original rule)</td></tr>
+</table></div>
+<p>Evidence that "gate" is the wrong label for the agreement script: in the 100-question run, after round 1 it stopped only 5 / 28 queries (RAMDocs / TriviaQA), but another 24 / 45 stopped on the <em>aggregator singleton check in round 2</em>. A real gate would never look at round 2.</p>
+
+<h2>3. The four methods (new code)</h2>
+<div class="tablewrap"><table>
+<tr><th></th><th>Agreement signal<br><span class="small">aggregator judges "all agents agree"</span></th><th>Confidence signal<br><span class="small">mean agent confidence ≥ τ (95)</span></th></tr>
+<tr><td><span class="tag gate">Gate</span><br>after R1 only, else original MADAM-RAG</td>
+ <td><code>agreement_gate</code><br>R1 aggregator also emits <code>All Agents Agree: yes|no</code></td>
+ <td><code>confidence_gate</code><br>R1 agents add a <code>Confidence:</code> line (DebateCoder idea)</td></tr>
+<tr><td><span class="tag es">Early stop</span><br>after every round, replaces stability rule</td>
+ <td><code>agreement_early_stop</code><br>aggregator flag checked each round</td>
+ <td><code>confidence_early_stop</code><br>confidence checked each round</td></tr>
+</table></div>
+
+<h3>Cost model (n = number of document agents)</h3>
+<div class="tablewrap"><table>
+<tr><th>Method</th><th class="n">Fewest calls</th><th class="n">Most calls</th><th>Why</th></tr>
+<tr><td>MADAM-RAG (original)</td><td class="n">2n+1</td><td class="n">3n+3</td><td>always ≥ 2 agent rounds; stable at R2 skips the 2nd aggregation</td></tr>
+<tr><td>Gate</td><td class="n"><strong>n+1</strong></td><td class="n">3n+3</td><td>pass = 1 round. Fail costs <em>exactly</em> what MADAM-RAG costs, because R1 is reused</td></tr>
+<tr><td>Early stop</td><td class="n"><strong>n+1</strong></td><td class="n">3n+3</td><td>stop at R<em>t</em> costs t(n+1). No "unchanged answers" shortcut, so a signal that never fires costs <em>more</em> than MADAM-RAG at R2 (2n+2 vs 2n+1)</td></tr>
+</table></div>
+<div class="card note"><strong>Trade-off to expect.</strong> A gate cannot be worse than MADAM-RAG on cost and cannot revisit a bad R1 decision; its accuracy risk is a false pass at R1. An early stop gets a second and third chance to pass, but when the signal is too strict (agreement on RAMDocs, where irrelevant documents answer "unknown") it runs all 3 rounds and costs more than MADAM-RAG. The old agreement script avoided this by keeping the stability rule, which is why it is a hybrid.</div>
+
+<h3>Prompt changes (everything else is byte-identical to upstream)</h3>
+<ul>
+<li><strong>Agreement:</strong> the aggregator prompt gets a short prefix: begin with <code>All Agents Agree: yes</code> only if <em>every</em> agent gives the same substantive answer about the same entity; unknown/missing answers do not count. The flag goes first so the 128-token cap cannot cut it off. A missing or garbled flag means "no" (keep debating).</li>
+<li><strong>Confidence:</strong> agent prompts get a suffix asking for <code>Confidence: 0-100</code> with the same scale as before (95+ only if the document states the answer explicitly). The line is stripped before outputs are shown to peers or the aggregator. Agents answering unknown abstain from the mean; a missing score counts as 0.</li>
+<li>Upstream prompts are loaded from <code>baselines/MADAMRAG/run_madam_rag.py</code> at import time by executing its functions with a stub <code>call_llm</code>, so nothing is copy-pasted and nothing can drift.</li>
+</ul>
+
+<h2>4. Existing results</h2>
+<div class="card warn"><strong>Read this first.</strong> All numbers below come from the two <em>old</em> scripts (i.e. early-stop variants). The four new methods are implemented and unit-tested offline with a scripted fake LLM, but have <strong>not</strong> been run against the API yet, so there are no numbers for them. "Acc." is strict exact match of the full answer set (RAMDocs) or the alias rule (TriviaQA). Turns = rounds; calls = LLM calls per question.</div>
+
+<h3>4a. Full benchmark, 500 questions each (paper Table 1)</h3>
+<div class="tablewrap"><table>
+<tr><th>Dataset</th><th>Method</th><th class="n">Acc.</th><th class="n">F1</th><th class="n">Turns</th><th class="n">Calls</th><th class="n">Tokens (in+out)</th><th class="n">Cost vs MADAM</th></tr>
+<tr><td rowspan="3">RAMDocs</td><td>Standard RAG</td><td class="n">22.6</td><td class="n">57.7</td><td class="n">1</td><td class="n">1</td><td class="n">995</td><td class="n">8.5%</td></tr>
+<tr class="best"><td>MADAM-RAG (original)</td><td class="n">26.8</td><td class="n">62.1</td><td class="n">≥2*</td><td class="n">≥12*</td><td class="n">11,724</td><td class="n">100%</td></tr>
+<tr><td>Confidence early stop, legacy pipeline <span class="tag old">old</span></td><td class="n">23.8</td><td class="n">64.7</td><td class="n">1.05</td><td class="n">6.9</td><td class="n">2,906</td><td class="n">24.8%</td></tr>
+<tr><td rowspan="3">TriviaQA</td><td>Standard RAG</td><td class="n">77.0</td><td class="n">79.3</td><td class="n">1</td><td class="n">1</td><td class="n">893</td><td class="n">9.3%</td></tr>
+<tr><td>MADAM-RAG (original)</td><td class="n">75.2</td><td class="n">80.2</td><td class="n">≥2*</td><td class="n">≥11*</td><td class="n">9,563</td><td class="n">100%</td></tr>
+<tr><td>Confidence early stop, legacy pipeline <span class="tag old">old</span></td><td class="n">56.0</td><td class="n">73.5</td><td class="n">1.11</td><td class="n">6.5</td><td class="n">2,895</td><td class="n">30.3%</td></tr>
+</table></div>
+<p class="small">* MADAM-RAG's per-question rounds and calls are not stored in this repo (it ran on the cluster); the bound is from the algorithm: at least 2 agent rounds ⇒ ≥ 2n+1 calls, with mean n = 5.53 (RAMDocs) and 5 (TriviaQA). TriviaQA any-alias EM for the confidence early stop is 83.8 versus 82.8 for MADAM-RAG: its strict-accuracy drop is mostly extra answers in the list, not wrong answers.</p>
+<p>Confidence early stop stopped after round 1 for 97.2% (RAMDocs) and 94.2% (TriviaQA) of questions. Rounds histogram (1 / 2 / 3 rounds): RAMDocs 486 / 5 / 9, TriviaQA 471 / 5 / 24. It saves ~75% of tokens, but 23.8 vs 26.8 on RAMDocs and 56.0 vs 75.2 on TriviaQA cannot be blamed on the stop rule alone, because the prompts and the fuse step also differ from MADAM-RAG.</p>
+
+<h3>4b. Same first 100 questions: confidence vs agreement early stop</h3>
+<p>The agreement script only ran on the first 100 questions of each dataset. For a fair comparison the legacy confidence rows are recomputed on exactly those 100 questions. (No original MADAM-RAG numbers exist for this subset, and the first 100 RAMDocs questions have fewer documents, mean 3.64 vs 5.53, so do not compare these tokens with Table 4a.)</p>
+<div class="tablewrap"><table>
+<tr><th>Dataset (first 100)</th><th>Method</th><th class="n">Acc.</th><th class="n">F1</th><th class="n">Turns</th><th class="n">Calls</th><th class="n">Tokens</th><th class="n">Stop @ R1</th><th>Rounds 1 / 2 / 3</th></tr>
+<tr><td rowspan="2">RAMDocs</td><td>Confidence early stop (legacy)</td><td class="n">30.0</td><td class="n">61.9</td><td class="n">1.03</td><td class="n">4.8</td><td class="n">1,844</td><td class="n">98%</td><td>98 / 1 / 1</td></tr>
+<tr class="best"><td>Agreement early stop v1</td><td class="n">42.0</td><td class="n">62.8</td><td class="n">2.45</td><td class="n">11.2</td><td class="n">7,293</td><td class="n">5%</td><td>5 / 45 / 50</td></tr>
+<tr><td rowspan="2">TriviaQA</td><td>Confidence early stop (legacy)</td><td class="n">63.0</td><td class="n">79.0</td><td class="n">1.17</td><td class="n">6.9</td><td class="n">3,135</td><td class="n">91%</td><td>91 / 1 / 8</td></tr>
+<tr class="best"><td>Agreement early stop v1</td><td class="n">82.0</td><td class="n">86.0</td><td class="n">1.86</td><td class="n">11.1</td><td class="n">7,086</td><td class="n">28%</td><td>28 / 55 / 16 <span class="small">(+1 API error)</span></td></tr>
+</table></div>
+<div class="grid2">
+<div>
+<p><strong>Tokens per question</strong> (first 100)</p>
+<p class="small">RAMDocs</p>
+<div><span class="bar o" style="width:25%"></span> confidence 1,844</div>
+<div><span class="bar" style="width:100%"></span> agreement 7,293</div>
+<p class="small">TriviaQA</p>
+<div><span class="bar o" style="width:44%"></span> confidence 3,135</div>
+<div><span class="bar" style="width:100%"></span> agreement 7,086</div>
+</div>
+<div>
+<p><strong>How the agreement script stopped</strong> (100 questions)</p>
+<div class="tablewrap"><table style="min-width:0">
+<tr><th>Stop reason</th><th class="n">RAMDocs</th><th class="n">TriviaQA</th></tr>
+<tr><td>aggregator singleton, R1</td><td class="n">5</td><td class="n">28</td></tr>
+<tr><td>aggregator singleton, R2</td><td class="n">24</td><td class="n">45</td></tr>
+<tr><td>answers unchanged, R2</td><td class="n">21</td><td class="n">10</td></tr>
+<tr><td>answers unchanged, R3</td><td class="n">15</td><td class="n">5</td></tr>
+<tr><td>reached R3 and aggregated</td><td class="n">35</td><td class="n">11</td></tr>
+</table></div>
+</div>
+</div>
+<p>Agreement is ~+12 / +19 points more accurate, at ~4× / 2.3× the tokens. It is the more careful rule: whenever it stops at round 1 it is right (5/5 and 28/28 correct). Confidence passes almost everything at round 1 (Qwen3-8B is overconfident: 98% of RAMDocs questions pass the 95 gate), so it is cheap and noticeably less accurate.</p>
+
+<h3>4c. Agreement early stop, partial full run (stopped at 176 / 500 RAMDocs)</h3>
+<div class="tablewrap"><table>
+<tr><th>Same 176 RAMDocs questions</th><th class="n">Acc.</th><th class="n">F1</th><th class="n">Turns</th><th class="n">Calls</th><th class="n">Tokens</th><th>Rounds 1 / 2 / 3</th></tr>
+<tr><td>Confidence early stop (legacy)</td><td class="n">33.0</td><td class="n">66.1</td><td class="n">1.03</td><td class="n">5.5</td><td class="n">2,153</td><td>172 / 3 / 1</td></tr>
+<tr class="best"><td>Agreement early stop v1</td><td class="n">36.4</td><td class="n">63.3</td><td class="n">2.56</td><td class="n">13.8</td><td class="n">9,864</td><td>6 / 66 / 104</td></tr>
+</table></div>
+<p>With more documents (mean 4.35 here) the agreement rule rarely fires: 59% of questions run all 3 rounds, so it costs ~4.6× the tokens of the confidence rule for +3.4 points. That is the "strict signal never fires" case from the cost model, and it is why the original stability rule had to stay in v1. The run (<code>agreement_gate_v1_full</code>) was interrupted; it has no <code>metrics.json</code>.</p>
+
+<h2>5. Code layout (after refactor)</h2>
+<pre><code>methods/gating-after-document-agent-lucas/
+├── run_benchmark.py            runner: --methods … --datasets … --limit N, prints + writes summary.md
+├── strategies/                 ONE script per method
+│   ├── agreement_gate.py
+│   ├── confidence_gate.py
+│   ├── agreement_early_stop.py
+│   └── confidence_early_stop.py
+├── shared/
+│   ├── madam.py                upstream prompts (loaded, not copied), signal parsing, MADAM-RAG round + original fallback
+│   ├── drivers.py              run_gate / run_early_stop templates and the two signal functions
+│   ├── harness.py              resumable evaluation, scoring, metrics.json (accuracy, rounds, calls, tokens, cost)
+│   ├── llm.py                  SiliconFlow client
+│   └── report.py               results/&lt;run&gt;/summary.md table
+├── tests/test_strategies.py    11 offline tests with a scripted fake LLM
+├── legacy/                     old scripts + old README (kept so old results stay reproducible)
+├── results/legacy/             every result above, untouched
+└── assets/                     figures from the earlier write-up</code></pre>
+<p>A strategy file is ~15 lines: it names its kind and signal and calls a driver.</p>
+<pre><code>def run(example, llm, cfg):
+    return drivers.run_gate(
+        example, llm, cfg, SIGNAL, drivers.confidence_signal,
+        agent_suffix=madam.CONFIDENCE_SUFFIX, with_confidence=True)</code></pre>
+
+<h3>Run it</h3>
+<pre><code># smoke test: 5 questions per dataset, all four methods (needs SILICONFLOW_API_KEY or .env)
+bash scripts/run_gating_benchmark.sh --limit 5
+
+# full run, or a subset
+bash scripts/run_gating_benchmark.sh
+bash scripts/run_gating_benchmark.sh --methods agreement_gate confidence_gate --datasets ramdocs
+bash scripts/run_gating_benchmark.sh --threshold 90 --max-rounds 3
+
+# table of existing results, no API calls
+python3 methods/gating-after-document-agent-lucas/run_benchmark.py --summary-only --output-dir methods/gating-after-document-agent-lucas/results/Qwen3-8B
+
+# offline tests
+python3 methods/gating-after-document-agent-lucas/tests/test_strategies.py</code></pre>
+<p>Results go to <code>results/Qwen3-8B[-limitN]/&lt;dataset&gt;/&lt;method&gt;/</code> with <code>manifest.json</code>, <code>predictions.jsonl</code> (every round's answers, confidences, aggregation, signal, and every call's tokens), and <code>metrics.json</code> (accuracy, F1, mean rounds, calls, tokens, <code>stop_round1_rate</code>, <code>stop_reasons</code>, <code>rounds_histogram</code>, cost). Reruns resume from the checkpoint.</p>
+
+<h2>6. Open questions</h2>
+<ul>
+<li><strong>Agreement strictness.</strong> Currently "unknown" agents block agreement (as in v1). On RAMDocs most questions include irrelevant documents, so this almost never fires at R1. A looser definition ("no agent contradicts another; abstaining agents are ignored") is a one-line prompt change in <code>madam.AGREEMENT_PREFIX</code>. It would raise the stop rate and the risk of missing the ambiguity cases RAMDocs tests.</li>
+<li><strong>Early stop with the stability rule kept.</strong> By your definition early stop <em>replaces</em> the stability rule, and that is what is implemented. If the cost blow-up in 4c shows up again, "signal OR answers unchanged" is the obvious variant to add.</li>
+<li><strong>Threshold.</strong> τ = 95 passes 94–98% of questions at R1 for Qwen3-8B. Sweeping τ (e.g. 98, 100) on the confidence methods is cheap and needs no code change (<code>--threshold</code>).</li>
+<li><strong>Baseline for a fair comparison.</strong> We need MADAM-RAG's per-question rounds and calls on the same questions, plus the 100-question subset, to give the cost claims a matched baseline.</li>
+</ul>
+</main>
+</body>
+</html>

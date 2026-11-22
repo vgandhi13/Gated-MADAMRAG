@@ -1,0 +1,20 @@
+{
+  "examples": 100,
+  "accuracy": 0.42,
+  "precision": 0.575,
+  "recall": 0.74,
+  "f1": 0.628333333333333,
+  "misinformation": 0.24,
+  "format_valid": 0.99,
+  "mean_input_tokens": 5999.56,
+  "mean_output_tokens": 1293.16,
+  "mean_total_tokens": 7292.72,
+  "mean_llm_calls": 11.24,
+  "mean_rounds": 2.45,
+  "total_input_tokens": 599956,
+  "total_output_tokens": 129316,
+  "length_limited_calls": 1,
+  "gate_pass_rate": 0.79,
+  "early_stop_rate": 0.05,
+  "total_cost_usd": 0.043756319999999974
+}
