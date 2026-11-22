@@ -75,17 +75,20 @@ class QueuedBackend:
                     break
 
 
-def run_original_batch(examples, backend, num_rounds=3):
+def run_original_batch(examples, backend, num_rounds=3, debate=run_original_debate):
     """Batch independent queries while retaining each original sequential debate.
 
     The main thread alone calls vLLM. Each question's original function blocks on
     its own next generation, so no agent sees another question's responses and
     dependencies within a debate remain exactly as in upstream.
+
+    `debate(example, backend, num_rounds)` defaults to the unmodified upstream
+    debate; variants (e.g. docClustering) pass their own per-query function.
     """
     requests = queue.Queue()
     queued = QueuedBackend(requests, backend.max_new_tokens)
     pool = ThreadPoolExecutor(max_workers=len(examples))
-    futures = {pool.submit(run_original_debate, e, queued, num_rounds): e for e in examples}
+    futures = {pool.submit(debate, e, queued, num_rounds): e for e in examples}
     pending_requests = []
     try:
         while futures:

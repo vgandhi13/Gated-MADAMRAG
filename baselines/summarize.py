@@ -50,18 +50,23 @@ def main():
     parser.add_argument('--output-dir', required=True, type=Path)
     parser.add_argument('--datasets', nargs='+', choices=['ramdocs', 'triviaqa'],
                         default=['ramdocs', 'triviaqa'])
+    parser.add_argument('--baselines', nargs='+', choices=BASELINES, default=BASELINES,
+                        help='Methods to compare; madam_rag is required as the cost reference')
     args = parser.parse_args()
+    if 'madam_rag' not in args.baselines:
+        parser.error('madam_rag must be included: costs are reported relative to it')
+    baselines = [b for b in BASELINES if b in args.baselines]
     summaries = []
     for dataset in args.datasets:
-        collected = {b: collect(args.output_dir, dataset, b) for b in BASELINES}
+        collected = {b: collect(args.output_dir, dataset, b) for b in baselines}
         # All systems must use the same data, model, code, and decoding protocol.
         checks = ['input_sha256', 'model', 'model_config_sha256', 'model_weight_index_sha256',
                   'tokenizer_sha256', 'code_sha256', 'decoding', 'seed', 'max_model_len', 'limit']
         for key in checks:
-            if any(collected[b][1][key] != collected['madam_rag'][1][key] for b in BASELINES):
+            if any(collected[b][1][key] != collected['madam_rag'][1][key] for b in baselines):
                 raise ValueError(f'Baseline protocol mismatch for {dataset}: {key}')
         madam_cost = collected['madam_rag'][0]['mean_total_tokens']
-        for baseline in BASELINES:
+        for baseline in baselines:
             metrics = collected[baseline][0]
             summaries.append({'dataset': dataset, 'baseline': baseline, **metrics,
                               'relative_tokens_to_madam': metrics['mean_total_tokens'] / madam_cost})
@@ -72,15 +77,16 @@ def main():
         writer.writeheader()
         writer.writerows(summaries)
     lines = [
-        '| Dataset | Baseline | N | Acc. | Prec. | Rec. | F1 | Mean input tokens | Mean output tokens | Relative cost |',
-        '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+        '| Dataset | Baseline | N | Acc. | Prec. | Rec. | F1 | Mean input tokens | Mean output tokens | Relative cost | Mean agents |',
+        '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ]
     for s in summaries:
+        agents = f"{s['mean_num_agents']:.2f}" if 'mean_num_agents' in s else '–'
         lines.append(f"| {s['dataset']} | {s['baseline']} | {s['examples']} | "
                      f"{100*s['accuracy']:.2f} | {100*s['precision']:.2f} | "
                      f"{100*s['recall']:.2f} | {100*s['f1']:.2f} | "
                      f"{s['mean_input_tokens']:.1f} | {s['mean_output_tokens']:.1f} | "
-                     f"{s['relative_tokens_to_madam']:.4f} |")
+                     f"{s['relative_tokens_to_madam']:.4f} | {agents} |")
     report = '\n'.join(lines) + '\n'
     (args.output_dir / 'summary.md').write_text(report)
     print(report)

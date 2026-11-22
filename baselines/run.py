@@ -11,7 +11,9 @@ import time
 from baselines.data import DATASETS, ROOT, load_examples, sha256
 from baselines.scoring import parse_answers, score_answers, summarize
 
-BASELINES = ['no_rag', 'standard_rag', 'madam_rag']
+BASELINES = ['no_rag', 'standard_rag', 'madam_rag', 'clustered_madam_rag']
+# Methods that run multi-agent debate through madam_adapter's batching.
+DEBATE_METHODS = {'madam_rag', 'clustered_madam_rag'}
 
 
 def write_json(path, data):
@@ -26,6 +28,7 @@ def code_hash():
     files += [ROOT / 'baselines' / d / f for d, f in [
         ('NoRAG', 'run_no_rag.py'), ('StandardRAG', 'run_standard_rag.py'),
         ('MADAMRAG', 'run_madam_rag.py')]]
+    files.append(ROOT / 'methods' / 'docClustering' / 'run_cluster_madam_rag.py')
     h = hashlib.sha256()
     for path in files:
         h.update(str(path.relative_to(ROOT)).encode())
@@ -57,6 +60,7 @@ def evaluate(args):
     from baselines.NoRAG.run_no_rag import build_prompt as no_rag_prompt
     from baselines.StandardRAG.run_standard_rag import build_prompt as rag_prompt
     from baselines.inference import Backend, configure_for_available_gpu
+    from methods.docClustering.run_cluster_madam_rag import load_cluster_resources, run_cluster_batch
     if args.dataset_path and len(args.datasets) != 1:
         raise ValueError('--dataset-path requires exactly one dataset')
     gpu_profile = configure_for_available_gpu(args) if args.auto_gpu_profile else None
@@ -68,7 +72,16 @@ def evaluate(args):
         'batch_size': args.batch_size, 'madam_batch_size': args.madam_batch_size,
         'automatic_gpu_profile': gpu_profile,
     }
+    # Clustering hyperparameters: recorded in the cluster run's config, so
+    # changing any of them requires a new output directory. Add new ones here.
+    cluster_settings = {
+        'similarity_threshold': args.similarity_threshold,
+        'max_clusters': args.max_clusters,
+        'word2vec_path': str(args.word2vec_path) if args.word2vec_path else None,
+        'seed': args.seed,
+    }
     backend = None
+    cluster_resources = None
     for dataset in args.datasets:
         path = Path(args.dataset_path or DATASETS[dataset]).resolve()
         examples = load_examples(dataset, path)
@@ -96,6 +109,8 @@ def evaluate(args):
                 'num_shards': args.num_shards, 'shard_index': args.shard_index,
                 'limit': args.limit, 'expected_examples': len(selected),
             }
+            if baseline == 'clustered_madam_rag':
+                config['clustering'] = cluster_settings
             manifest_path = run_dir / 'manifest.json'
             if manifest_path.exists():
                 manifest = json.loads(manifest_path.read_text())
@@ -125,15 +140,21 @@ def evaluate(args):
                 raise ValueError(f'Unexpected or duplicate saved IDs in {results_path}')
             remaining = [e for e in selected if e['id'] not in set(ids)]
             print(f'{dataset}/{baseline}: {len(rows)} saved, {len(remaining)} remaining', flush=True)
+            if remaining and baseline == 'clustered_madam_rag' and cluster_resources is None:
+                # Load before the GPU backend so a missing embedding file fails fast.
+                cluster_resources = load_cluster_resources(cluster_settings)
             if remaining and backend is None:
                 backend = Backend(args)
-            batch_size = args.madam_batch_size if baseline == 'madam_rag' else args.batch_size
+            batch_size = args.madam_batch_size if baseline in DEBATE_METHODS else args.batch_size
             with results_path.open('a', buffering=1) as output:
                 for start in range(0, len(remaining), batch_size):
                     batch = remaining[start:start + batch_size]
                     begin = time.monotonic()
                     if baseline == 'madam_rag':
                         results = run_original_batch(batch, backend, args.num_rounds)
+                    elif baseline == 'clustered_madam_rag':
+                        results = run_cluster_batch(batch, backend, args.num_rounds,
+                                                    cluster_resources)
                     else:
                         prompts = [no_rag_prompt(e['question']) if baseline == 'no_rag' else
                                    rag_prompt(e['question'], e['documents']) for e in batch]
@@ -147,6 +168,13 @@ def evaluate(args):
                         calls = result['calls']
                         input_tokens = sum(c['input_tokens'] for c in calls)
                         output_tokens = sum(c['output_tokens'] for c in calls)
+                        # Debate agents per query (RQ3); None for single-call methods.
+                        if baseline == 'madam_rag':
+                            num_agents = len(e['documents'])
+                        elif baseline == 'clustered_madam_rag':
+                            num_agents = result['num_agents']
+                        else:
+                            num_agents = None
                         row = {
                             'id': e['id'], 'index': e['index'], 'question': e['question'],
                             'dataset': dataset, 'baseline': baseline,
@@ -157,6 +185,7 @@ def evaluate(args):
                             'scores': score_answers(answers, e, dataset, valid),
                             'input_tokens': input_tokens, 'output_tokens': output_tokens,
                             'total_tokens': input_tokens + output_tokens, 'llm_calls': len(calls),
+                            'num_agents': num_agents,
                             'batch_seconds_per_example': elapsed / len(batch), 'slurm_job_id': job,
                         }
                         output.write(json.dumps(row, ensure_ascii=False) + '\n')
@@ -167,7 +196,7 @@ def evaluate(args):
                             'completed': len(rows), 'expected': len(selected),
                             'updated_at': datetime.now(timezone.utc).isoformat(),
                         })
-                        if baseline == 'madam_rag':
+                        if baseline in DEBATE_METHODS:
                             print(f'{dataset}/{baseline}: saved {len(rows)}/{len(selected)} '
                                   f'({e["id"]}, {len(calls)} calls)', flush=True)
                     print(f'{dataset}/{baseline}: {len(rows)}/{len(selected)}, '
@@ -210,13 +239,30 @@ def main(default_baseline=None):
     parser.add_argument('--num-shards', type=int, default=1)
     parser.add_argument('--shard-index', type=int, default=0)
     parser.add_argument('--enforce-eager', action='store_true')
+    clustering = parser.add_argument_group('clustered_madam_rag')
+    clustering.add_argument('--similarity-threshold', type=float,
+                            help='Cosine threshold tau: k is the smallest value at which every '
+                                 'document has cosine >= tau with its cluster centroid')
+    clustering.add_argument('--max-clusters', type=int,
+                            help='Optional cap on k (default: number of documents)')
+    clustering.add_argument('--word2vec-path', type=Path,
+                            default=os.environ.get('CLUSTER_WORD2VEC_PATH'),
+                            help='GoogleNews-vectors-negative300 Word2Vec file '
+                                 '(default: $CLUSTER_WORD2VEC_PATH)')
     args = parser.parse_args()
     if (not 0 <= args.shard_index < args.num_shards or args.num_rounds < 1 or
             args.max_new_tokens < 1 or args.batch_size < 1 or args.madam_batch_size < 1 or
-            (args.limit is not None and args.limit < 1)):
-        parser.error('Invalid shard, rounds, batch size, token limit, or example limit')
-    if 'madam_rag' in args.baselines and (args.num_rounds < 2 or args.max_new_tokens != 128):
-        parser.error('Unmodified MADAM-RAG requires >=2 rounds and uses 128 tokens per call')
+            (args.limit is not None and args.limit < 1) or
+            (args.max_clusters is not None and args.max_clusters < 1) or
+            (args.similarity_threshold is not None and not -1 <= args.similarity_threshold <= 1)):
+        parser.error('Invalid shard, rounds, batch size, token limit, example limit, '
+                     'max clusters, or similarity threshold')
+    if 'clustered_madam_rag' in args.baselines and args.similarity_threshold is None:
+        parser.error('clustered_madam_rag requires --similarity-threshold')
+    # clustered_madam_rag reuses upstream's debate/aggregation logic, which
+    # hardcodes 128 tokens and needs >= 2 rounds to produce an aggregate.
+    if DEBATE_METHODS & set(args.baselines) and (args.num_rounds < 2 or args.max_new_tokens != 128):
+        parser.error('MADAM-RAG debate requires >=2 rounds and uses 128 tokens per call')
     evaluate(args)
 
 

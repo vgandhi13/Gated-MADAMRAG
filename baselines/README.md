@@ -53,6 +53,23 @@ sbatch scripts/run_baselines.sbatch --output-dir "$GATED_WORK/results/qwen3-8b"
 
 `data/download_manifest.json` records the SHA-256 of each data file.
 
+**Proposed methods.** `clustered_madam_rag` (RQ3, `methods/docClustering/`) is the
+fourth method in the same runner and summary. It runs MADAM-RAG's debate with one
+agent per document cluster instead of one per document.
+
+- **Embedding:** each document's embedding is the TF-IDF-weighted mean of its
+  Word2Vec IN term vectors from `GoogleNews-vectors-negative300.bin`. IDF is
+  computed over all documents in the dataset.
+- **Clustering:** spherical k-means. k is the smallest value at which every
+  document's cosine similarity to its cluster centroid is at least
+  `--similarity-threshold`, optionally capped by `--max-clusters`. If no smaller
+  k qualifies, every document gets its own agent, as in MADAM-RAG.
+- **Options:** select it with `--baselines clustered_madam_rag`; it requires
+  `--similarity-threshold`. Point `--word2vec-path` (or `$CLUSTER_WORD2VEC_PATH`)
+  at the vectors file, downloaded beforehand on a node with internet access.
+- **Recording:** clustering settings are saved in the run manifest, and the
+  summary reports mean debate agents per query.
+
 For a smoke test, append `--limit 2` and use a distinct output directory. Use
 `--baselines no_rag standard_rag` or `--baselines madam_rag` and
 `--datasets ramdocs` or `--datasets triviaqa` to select work. Jobs request one L4 or L40S GPU, four CPU cores, and 40 GB host RAM.

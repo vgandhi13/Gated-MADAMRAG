@@ -99,6 +99,13 @@ def summarize(rows):
             result[key] = sum(values) / len(values)
     for key in ['input_tokens', 'output_tokens', 'total_tokens', 'llm_calls', 'rounds']:
         result['mean_' + key] = sum(r[key] for r in rows) / len(rows)
+    # Debate agents per query (RQ3); absent for single-call methods. MADAM-RAG
+    # rows written before this field existed have one agent per document.
+    agents = [r['num_agents'] if r.get('num_agents') is not None else r['document_count']
+              for r in rows
+              if r.get('num_agents') is not None or r.get('baseline') == 'madam_rag']
+    if agents:
+        result['mean_num_agents'] = sum(agents) / len(agents)
     result['total_input_tokens'] = sum(r['input_tokens'] for r in rows)
     result['total_output_tokens'] = sum(r['output_tokens'] for r in rows)
     result['length_limited_calls'] = sum(
