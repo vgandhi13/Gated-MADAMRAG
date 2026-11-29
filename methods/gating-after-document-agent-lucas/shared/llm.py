@@ -1,4 +1,12 @@
-"""Minimal OpenAI-compatible chat client for SiliconFlow (Qwen/Qwen3-8B by default).
+"""Minimal OpenAI-compatible chat client: SiliconFlow API (default) or a local vLLM server.
+
+Backend is chosen by environment variables (read once, at import):
+    LLM_BACKEND   siliconflow (default) | vllm
+    LLM_BASE_URL  OpenAI-compatible base URL; default https://api.siliconflow.com/v1 for siliconflow,
+                  http://localhost:8000/v1 for vllm (SILICONFLOW_BASE_URL is still honoured)
+    VLLM_API_KEY  only if the vLLM server was started with --api-key
+The vLLM backend sends Qwen3's thinking switch as chat_template_kwargs (the request field vLLM
+understands) instead of SiliconFlow's top-level enable_thinking / thinking_budget.
 
 Calling the client with a list of prompts sends them in parallel through one bounded
 thread pool and returns one record per prompt (text, token counts, cost, latency).
@@ -12,16 +20,27 @@ import time
 import urllib.error
 import urllib.request
 
-API_URL = os.environ.get('SILICONFLOW_BASE_URL', 'https://api.siliconflow.com/v1') + '/chat/completions'
+BACKEND = os.environ.get('LLM_BACKEND', 'siliconflow').strip().lower()
+if BACKEND not in ('siliconflow', 'vllm'):
+    raise RuntimeError(f'LLM_BACKEND must be siliconflow or vllm, not {BACKEND!r}')
+_DEFAULT_BASE = 'http://localhost:8000/v1' if BACKEND == 'vllm' else 'https://api.siliconflow.com/v1'
+API_URL = (os.environ.get('LLM_BASE_URL') or os.environ.get('SILICONFLOW_BASE_URL')
+           or _DEFAULT_BASE).rstrip('/') + '/chat/completions'
 
 
 class ChatAPI:
     """All HTTP requests share one bounded pool (`--max-concurrency`)."""
 
     def __init__(self, args):
-        self.key = os.environ.get('SILICONFLOW_API_KEY')
-        if not self.key:
-            raise RuntimeError('SILICONFLOW_API_KEY is not set')
+        if BACKEND == 'vllm':
+            self.key = os.environ.get('VLLM_API_KEY') or 'EMPTY'
+            if args.enable_thinking:
+                print('vllm backend: --thinking-budget is not enforced; only max_tokens caps output',
+                      flush=True)
+        else:
+            self.key = os.environ.get('SILICONFLOW_API_KEY')
+            if not self.key:
+                raise RuntimeError('SILICONFLOW_API_KEY is not set')
         self.args = args
         self.pool = ThreadPoolExecutor(max_workers=args.max_concurrency)
 
@@ -29,9 +48,13 @@ class ChatAPI:
         a = self.args
         body = {'model': a.model, 'messages': [{'role': 'user', 'content': prompt}],
                 'temperature': a.temperature, 'max_tokens': a.max_new_tokens,
-                'seed': a.seed, 'enable_thinking': a.enable_thinking}
-        if a.enable_thinking:
-            body['thinking_budget'] = a.thinking_budget
+                'seed': a.seed}
+        if BACKEND == 'vllm':     # Qwen3 chat template thinks by default; switch it explicitly
+            body['chat_template_kwargs'] = {'enable_thinking': a.enable_thinking}
+        else:
+            body['enable_thinking'] = a.enable_thinking
+            if a.enable_thinking:
+                body['thinking_budget'] = a.thinking_budget
         request = urllib.request.Request(
             API_URL, data=json.dumps(body).encode(),
             headers={'Authorization': f'Bearer {self.key}', 'Content-Type': 'application/json'})

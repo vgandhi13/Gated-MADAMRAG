@@ -45,3 +45,5 @@ Needs `SILICONFLOW_API_KEY` (exported or in the repo-root `.env`). Each run writ
 calls, tokens, `stop_round1_rate`, `stop_reasons`, `rounds_histogram`, cost) under `results/<model>[-limitN]/<dataset>/<method>/`, and `report.md` in `results/<model>[-limitN]/`: accuracy, F1, EM /
 misinformation, tokens (and vs MADAM-RAG), cost, and how each run stopped (gate passed, aggregator stop, bs, unknown, max).
 Rerunning resumes from the checkpoint. See [SILICONFLOW_NOTES.md](SILICONFLOW_NOTES.md) for rate-limit settings.
+
+**Local GPU (vLLM) instead of the API:** `bash scripts/run_agreement_gate_vllm.sh --limit 5` starts `vllm serve` with Qwen3-8B and runs `agreement_gate` through it (`LLM_BACKEND=vllm`, results in `results/Qwen3-8B-vllm[-limitN]/`). Full instructions: [docs/run_agreement_gate_vllm.md](../../docs/run_agreement_gate_vllm.md).

@@ -16,6 +16,8 @@ Methods (one script each in strategies/):
     gated_confidence_debate  round 1 + agreement gate (agree: stop); otherwise confidence_debate's
                           rounds 2..max-rounds and one aggregator call at the end
 Needs SILICONFLOW_API_KEY (see ../../scripts/run_gating_benchmark.sh, which also loads .env).
+Local GPU instead: LLM_BACKEND=vllm with a running `vllm serve` (see ../../scripts/run_agreement_gate_vllm.sh
+and ../../docs/run_agreement_gate_vllm.md); results then default to results/<model>-vllm[-limitN].
 """
 import argparse
 import os
@@ -27,7 +29,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))      # repo root, for `baselines`
 from baselines.data import DATASETS
 from shared import harness, report
-from shared.llm import ChatAPI
+from shared.llm import BACKEND, ChatAPI
 from strategies import REGISTRY
 
 
@@ -56,7 +58,7 @@ def parse_args(argv=None):
     if args.enable_thinking and args.max_new_tokens <= args.thinking_budget:
         p.error('With thinking, --max-new-tokens must exceed --thinking-budget')
     if args.output_dir is None:
-        suffix = f'-limit{args.limit}' if args.limit else ''
+        suffix = ('-vllm' if BACKEND == 'vllm' else '') + (f'-limit{args.limit}' if args.limit else '')
         args.output_dir = HERE / 'results' / (args.model.split('/')[-1] + suffix)
     return args
 
