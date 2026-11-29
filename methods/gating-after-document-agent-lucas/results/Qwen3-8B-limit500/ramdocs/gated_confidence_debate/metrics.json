@@ -1,0 +1,37 @@
+{
+  "examples": 500,
+  "accuracy": 0.272,
+  "precision": 0.6674000000000002,
+  "recall": 0.6366666666666667,
+  "f1": 0.623180952380953,
+  "misinformation": 0.2,
+  "format_valid": 0.998,
+  "mean_input_tokens": 10303.638,
+  "mean_output_tokens": 1311.664,
+  "mean_total_tokens": 11615.302,
+  "mean_llm_calls": 17.01,
+  "mean_rounds": 2.764,
+  "total_input_tokens": 5151819,
+  "total_output_tokens": 655832,
+  "length_limited_calls": 1144,
+  "stop_round1_rate": 0.03,
+  "stopped_before_max_rate": 0.562,
+  "stop_reasons": {
+    "gate_pass": 15,
+    "answers_unchanged": 254,
+    "max_rounds": 218,
+    "all_unknown": 12,
+    "api_error": 1
+  },
+  "rounds_histogram": {
+    "0": 1,
+    "1": 15,
+    "2": 85,
+    "3": 399
+  },
+  "mean_reasoning_tokens": 0.0,
+  "total_cost_usd": 0.3484590599999998,
+  "mean_cost_usd": 0.0006969181199999997,
+  "mean_query_seconds": 43.93853095954936,
+  "wall_seconds": 7355.0789435356855
+}

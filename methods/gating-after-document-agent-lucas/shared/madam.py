@@ -4,8 +4,8 @@ Prompts are NOT copied: they are produced by executing the upstream functions in
 `baselines/MADAMRAG/run_madam_rag.py` with a stub `call_llm` that returns the prompt
 instead of calling a model. So every "unchanged MADAM-RAG step" is byte-identical to the
 original, and the upstream file does not need torch/transformers to be importable.
-The only new prompt text: `decision_aggregator_prompt` with `AGREE` (method 1) or `STOP`
-(method 2), and `UNKNOWN_SUFFIX` (method 3).
+The only new prompt text: `decision_aggregator_prompt` with `AGREE` (methods 1, 4) or `STOP`
+(method 2), and `UNKNOWN_SUFFIX` (methods 3, 4).
 
 Vocabulary used throughout the code and the docs:
   * round      : one pass in which every (still active) document agent answers once
@@ -99,10 +99,10 @@ def stop_aggregator_prompt(query, outputs):
     return decision_aggregator_prompt(query, outputs, STOP)
 
 
-# Debate agent v2 (confidence_debate, rounds >= 2): appended to the original round-2+ prompt.
+# Debate agent v2 (methods 3 and 4, rounds >= 2): appended to the original round-2+ prompt.
 # Output format is unchanged ('Answer: {}. Explanation: {}.'); the answer is either kept or 'unknown'.
 UNKNOWN_SUFFIX = """
-If your document is irrelevant or noisy, does not contain the answer, or another agent's answer is better supported than yours, answer 'unknown' and explain why: you then leave the debate.
+Answer 'unknown' only if YOUR document is irrelevant or noisy, or does not contain the answer, and explain why: you then leave the debate. Other agents' answers are never a reason to answer 'unknown'.
 Otherwise keep or correct your answer, and in the explanation quote the sentence of your document that supports it. Different entities that share a name can each have a correct answer, so do not give up a well-supported answer only because other agents disagree."""
 
 

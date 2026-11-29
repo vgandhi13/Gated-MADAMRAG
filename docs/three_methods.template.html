@@ -1,4 +1,4 @@
-<title>Three MADAM-RAG Variants</title>
+<title>Four MADAM-RAG Variants</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -110,8 +110,8 @@ td code{white-space:nowrap}
 </style>
 
 <main>
-<h1>Three MADAM-RAG variants</h1>
-<p class="sub">Agreement gate, aggregator early stop, and confidence debate · code in <code>methods/gating-after-document-agent-lucas/</code> · 2026-11-21</p>
+<h1>Four MADAM-RAG variants</h1>
+<p class="sub">Agreement gate, aggregator early stop, confidence debate, and gated confidence debate · code in <code>methods/gating-after-document-agent-lucas/</code> · 2026-11-22</p>
 <p>MADAM-RAG has two parts: a <strong>debate agent</strong> per document and an <strong>aggregator</strong>. Each method below changes one of them.
 Each diagram sits next to the code that implements it. <strong>Hover or tap any box or arrow</strong> to highlight its lines. Hovering a highlighted code line highlights its box. All methods run at most 3 rounds.</p>
 
@@ -134,13 +134,14 @@ Each diagram sits next to the code that implements it. <strong>Hover or tap any 
 <tr><td><strong>1. Agreement gate</strong><br><code>agreement_gate</code></td><td>round-1 aggregator prompt swapped for the agreement aggregator. One output format: <code>All Correct Answers: []. All Agents Agree: {yes or no}. Explanation: {}.</code></td><td>yes: after round 1. no: original MADAM-RAG rounds 2–3</td><td>pass: <strong>n + 1</strong>. fail: same as MADAM-RAG (round 1 reused)</td></tr>
 <tr><td><strong>2. Aggregator early stop</strong><br><code>aggregator_early_stop</code></td><td>aggregator prompt swapped for the stop aggregator (one extra field, <code>Stop Debate: {yes or no}</code>), every round. MADAM-RAG's own stop (bs) is kept</td><td>bs (no agent changed its answer) <strong>or</strong> aggregator says stop, or round 3</td><td>like MADAM-RAG, minus the rounds the aggregator saves</td></tr>
 <tr><td><strong>3. Confidence debate</strong><br><code>confidence_debate</code></td><td>debate agent v2 in rounds 2–3 keeps an answer with its reason, or says <code>unknown</code> and leaves (no confidence score). Aggregator only at the end</td><td>all agents unknown, or no answer changed (unknown counts), or round 3</td><td>n + (active in r2) + (active in r3) + <strong>1</strong></td></tr>
+<tr><td><strong>4. Gated confidence debate</strong><br><code>gated_confidence_debate</code></td><td>method 1's gate after round 1; if agents disagree, method 3's confidence rounds instead of the original MADAM-RAG rounds</td><td>agree after round 1; otherwise as method 3</td><td>pass: <strong>n + 1</strong>. fail: n + 1 + (active in r2) + (active in r3) + 1</td></tr>
 </tbody></table></div>
 
 <!-- ============================================================ original -->
 <section id="orig">
 <span class="tag un">Reference</span>
 <h2>MADAM-RAG (original)</h2>
-<p class="lede">The baseline all three methods change. In this repo the original rounds 2–3 are <code>madam.continue_original</code>, which the agreement gate falls back to.</p>
+<p class="lede">The baseline all four methods change. In this repo the original rounds 2–3 are <code>madam.continue_original</code>, which the agreement gate falls back to.</p>
 <div class="fig">
 <div class="diagram">
 <svg viewBox="0 0 400 420" role="img" aria-label="Original MADAM-RAG flow">
@@ -381,16 +382,78 @@ Each diagram sits next to the code that implements it. <strong>Hover or tap any 
 <p>The rules are written into <code>UNKNOWN_SUFFIX</code> (above). An agent's v2 reply has two possible contents and one format.</p>
 <div class="qa">
 <div><h4>Stay: an answer and its reason</h4><p><code>Answer: X. Explanation: …</code> The agent keeps or corrects its answer and quotes the sentence of its own document that supports it.</p></div>
-<div><h4>Leave: unknown and why</h4><p><code>Answer: unknown. Explanation: …</code> Its document is irrelevant or noisy, or does not contain the answer, or another agent's answer is better supported. It is not called again.</p></div>
+<div><h4>Leave: unknown and why</h4><p><code>Answer: unknown. Explanation: …</code> Only when its <em>own</em> document is irrelevant or noisy, or does not contain the answer. Other agents' answers are never a reason to leave. It is not called again.</p></div>
 <div><h4>Why no confidence score?</h4><p>The only decision is stay or leave, and <code>unknown</code> already carries it. A 0–100 number would be another field to parse that no rule uses, so it was removed.</p></div>
-<div><h4>Different entities, same name</h4><p>Agents are told not to drop a well-supported answer only because others disagree, because different entities with one name can both be correct.</p></div>
+<div><h4>Why not leave when others look better supported? (fix, 2026-11-22)</h4><p>The first version also let an agent leave when "another agent's answer is better supported". On RAMDocs, where documents genuinely disagree, that made agents with valid minority answers drop out: on 18 of 100 questions every agent left, and accuracy fell 4 points. Now only the agent's own document decides, and agents are told not to drop a well-supported answer because others disagree.</p></div>
 </div>
+</section>
+
+<!-- ============================================================ gated confidence -->
+<section id="gconf">
+<span class="tag">Method 4 · gate + dropout</span>
+<h2>Gated confidence debate</h2>
+<p class="lede">Methods 1 and 3 combined. Round 1 is the agreement gate of method 1: if every agent already agrees, stop after <strong>n + 1</strong> calls. If not, the debate continues with method 3's confidence rounds instead of the original MADAM-RAG rounds: agents keep their answer with the supporting sentence or say <code>unknown</code> and leave, and one aggregator runs at the end.</p>
+<div class="fig">
+<div class="diagram">
+<svg viewBox="0 0 400 552" role="img" aria-label="Gated confidence debate flow">
+<rect class="io" x="70" y="8" width="260" height="34" rx="5"/><text x="200" y="30" text-anchor="middle">Query <tspan font-style="italic">q</tspan>, documents <tspan font-style="italic">d</tspan><tspan font-size="10" dy="3">1</tspan><tspan dy="-3">,…,</tspan><tspan font-style="italic">d</tspan><tspan font-size="10" dy="3">n</tspan></text>
+<path class="ar" d="M200,42 V70"/>
+<g class="node" data-k="round" tabindex="0">
+<rect class="hit" x="46" y="66" width="308" height="88" rx="12"/>
+<rect class="dash" x="50" y="70" width="300" height="80" rx="12"/>
+<text class="it" x="200" y="89" text-anchor="middle">Round 1: one agent per document</text>
+<circle class="ag" cx="108" cy="118" r="17"/><text x="108" y="123" text-anchor="middle">A<tspan font-size="9" dy="3">1</tspan></text>
+<circle class="ag" cx="163" cy="118" r="17"/><text x="163" y="123" text-anchor="middle">A<tspan font-size="9" dy="3">2</tspan></text>
+<text x="222" y="123" text-anchor="middle">···</text>
+<circle class="ag" cx="292" cy="118" r="17"/><text x="292" y="123" text-anchor="middle">A<tspan font-size="9" dy="3">n</tspan></text>
+</g>
+<path class="ar" d="M200,150 V176"/>
+<g class="node" data-k="agg" tabindex="0">
+<rect class="hit" x="56" y="172" width="288" height="58" rx="8"/>
+<rect class="new" x="60" y="176" width="280" height="50" rx="6"/>
+<text x="200" y="196" text-anchor="middle">Agreement aggregator (round 1)</text>
+<text x="200" y="215" text-anchor="middle" font-family="var(--mono)" font-size="11">Answers. All Agents Agree. Explanation</text>
+</g>
+<path class="ar" d="M200,226 V252"/>
+<g class="node" data-k="decide" tabindex="0">
+<rect class="hit" x="106" y="248" width="188" height="48" rx="8"/>
+<rect class="new" x="110" y="252" width="180" height="40" rx="20"/>
+<text x="200" y="277" text-anchor="middle">All agents agree?</text>
+</g>
+<g class="node" data-k="yes" tabindex="0">
+<rect class="hit" x="290" y="262" width="100" height="270"/>
+<path class="arnew" d="M290,272 H374 V521 H332"/>
+<text class="sm" transform="translate(386,396) rotate(-90)" text-anchor="middle">yes: stop, n + 1 calls</text>
+</g>
+<path class="ar" d="M200,292 V320"/><text class="sm" x="208" y="310">no</text>
+<g class="node" data-k="fallback" tabindex="0">
+<rect class="hit" x="46" y="316" width="308" height="104" rx="12"/>
+<rect class="dashnew" x="50" y="320" width="300" height="96" rx="12"/>
+<text class="it" x="200" y="339" text-anchor="middle">Rounds 2–3 · method 3's confidence rounds</text>
+<text class="sm" x="200" y="360" text-anchor="middle">debate agent v2: Answer + supporting sentence,</text>
+<text class="sm" x="200" y="375" text-anchor="middle">or unknown (own document only) and leaves</text>
+<text class="sm" x="200" y="397" text-anchor="middle">stop: all unknown, no answer changed, or round 3</text>
+</g>
+<path class="ar" d="M200,416 V440"/>
+<g class="node" data-k="final" tabindex="0">
+<rect class="hit" x="66" y="436" width="268" height="48" rx="8"/>
+<rect class="new" x="70" y="440" width="260" height="40" rx="6"/>
+<text x="200" y="465" text-anchor="middle">Aggregator, once at the end</text>
+</g>
+<path class="ar" d="M200,480 V504"/>
+<rect class="io" x="70" y="504" width="260" height="34" rx="5"/><text x="200" y="526" text-anchor="middle">Final answer list</text>
+</svg>
+<div class="caption" aria-live="polite"><span class="hint">Hover or tap a box to see its code.</span></div>
+</div>
+<div class="codecol"><!--CODE:gconf--></div>
+</div>
+<p>Why combine them: in the 100-question run the gate was the only method with no accuracy loss, and its early exits were as accurate as MADAM-RAG on the same questions. The confidence debate was the most accurate on TriviaQA. When the gate fails (agents disagree), the confidence rounds replace the full MADAM-RAG rounds and should cost fewer tokens.</p>
 </section>
 
 <section>
 <h2>Choices made where the spec left room</h2>
 <ul class="notes">
-<li><strong>Decision aggregators (methods 1 and 2).</strong> Both use one prompt template, <code>decision_aggregator_prompt</code>, with a different extra field. The field comes right <em>after the answer list</em>, before the explanation: with MADAM-RAG's 128-token output limit, a field at the end was often cut off on TriviaQA. A missing or garbled field counts as "no" (keep debating). For the gate, agents answering unknown never count as agreeing.</li>
+<li><strong>Decision aggregators (methods 1, 2, 4).</strong> All use one prompt template, <code>decision_aggregator_prompt</code>, with a different extra field. The field comes right <em>after the answer list</em>, before the explanation: with MADAM-RAG's 128-token output limit, a field at the end was often cut off on TriviaQA. A missing or garbled field counts as "no" (keep debating). For the gate, agents answering unknown never count as agreeing.</li>
 <li><strong>Aggregator early stop</strong> checks bs first. If bs fires, the round's aggregator call is skipped and the previous aggregation is the answer, exactly as in MADAM-RAG. So the method never uses more calls than MADAM-RAG.</li>
 <li><strong>Confidence debate, round 1.</strong> The v1 prompt never asks for <code>unknown</code>, but if a round-1 agent answers it anyway, that agent is also out. If <em>all</em> are unknown after round 1, the debate stops.</li>
 <li><strong>Exited agents stay visible.</strong> Their last output (<code>unknown</code> + reason) is still shown to the remaining agents and to the final aggregator. They just are not called again.</li>

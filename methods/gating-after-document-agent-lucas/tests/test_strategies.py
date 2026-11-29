@@ -62,10 +62,11 @@ def run(name, llm):
 
 
 class StrategyTests(unittest.TestCase):
-    def test_registry_has_the_three_methods(self):
+    def test_registry_has_the_four_methods(self):
         self.assertEqual(set(REGISTRY), {'madam_rag', 'agreement_gate', 'aggregator_early_stop',
-                                         'confidence_debate'})
-        self.assertEqual({m.KIND for m in REGISTRY.values()}, {'baseline', 'gate', 'early_stop', 'dropout'})
+                                         'confidence_debate', 'gated_confidence_debate'})
+        self.assertEqual({m.KIND for m in REGISTRY.values()},
+                         {'baseline', 'gate', 'early_stop', 'dropout', 'gate+dropout'})
 
     # ---- 0. MADAM-RAG reference ----------------------------------------------------------------
     def test_madam_rag_reference(self):
@@ -157,6 +158,33 @@ class StrategyTests(unittest.TestCase):
         script = [['Paris', 'Rome', 'Oslo'], ['unknown'] * 3]
         r = run('confidence_debate', FakeLLM(script))
         self.assertEqual((r['rounds'], len(r['calls']), r['stop_reason']), (2, 7, 'all_unknown'))
+
+    def test_unknown_only_for_own_document(self):
+        self.assertIn("Other agents' answers are never a reason to answer 'unknown'", madam.UNKNOWN_SUFFIX)
+        self.assertNotIn('better supported', madam.UNKNOWN_SUFFIX)
+
+    # ---- 4. gated confidence debate: gate after round 1, else the confidence rounds ------------
+    def test_gated_confidence_stops_when_agents_agree(self):
+        llm = FakeLLM(SAME, agrees=(True,))
+        r = run('gated_confidence_debate', llm)
+        self.assertEqual((r['rounds'], len(r['calls']), r['stop_reason']), (1, 4, 'gate_pass'))
+        self.assertIn('All Agents Agree: {yes or no}', llm.prompts[3])
+        self.assertEqual(parse_answers(r['prediction']), (['Paris'], True))
+
+    def test_failed_gate_continues_with_confidence_rounds(self):
+        script = [['Paris', 'Rome', 'Oslo'], ['Paris', 'unknown', 'Bern'], ['Paris', 'X', 'Kyiv']]
+        llm = FakeLLM(script, agrees=(False,))
+        r = run('gated_confidence_debate', llm)
+        # r1: 3 agents + gate aggregator; r2: 3 v2 agents; r3: 2 (agent 2 left); 1 final aggregator.
+        self.assertEqual((r['rounds'], len(r['calls']), r['stop_reason']), (3, 4 + 3 + 2 + 1, 'max_rounds'))
+        self.assertTrue(all(p.endswith(madam.UNKNOWN_SUFFIX) for p in llm.prompts[4:9]))
+        self.assertEqual(r['debate'][2]['active'], [0, 2])
+        self.assertNotIn('{yes or no}', llm.prompts[-1])                  # final = original aggregator
+        self.assertEqual([c['stage'] for c in r['calls']][-1], 'gconf_final/aggregator')
+
+    def test_gated_confidence_stops_when_answers_unchanged(self):
+        r = run('gated_confidence_debate', FakeLLM(SAME, agrees=(False,)))
+        self.assertEqual((r['rounds'], len(r['calls']), r['stop_reason']), (2, 4 + 3 + 1, 'answers_unchanged'))
 
     # ---- helpers -----------------------------------------------------------------------------
     def test_prompts_hide_annotations(self):

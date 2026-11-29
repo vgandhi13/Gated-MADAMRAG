@@ -10,9 +10,12 @@ from pathlib import Path
 
 from baselines.scoring import summarize
 
-ORDER = ['madam_rag', 'agreement_gate', 'aggregator_early_stop', 'confidence_debate']
+ORDER = ['madam_rag', 'agreement_gate', 'aggregator_early_stop', 'confidence_debate', 'gated_confidence_debate']
 LABEL = {'madam_rag': 'MADAM-RAG (reference)', 'agreement_gate': '1. Agreement gate',
-         'aggregator_early_stop': '2. Aggregator early stop', 'confidence_debate': '3. Confidence debate'}
+         'aggregator_early_stop': '2. Aggregator early stop', 'confidence_debate': '3. Confidence debate',
+         'gated_confidence_debate': '4. Gated confidence debate'}
+GATED = ('agreement_gate', 'gated_confidence_debate')
+DROPOUT = ('confidence_debate', 'gated_confidence_debate')
 # stop_reason -> report column
 STOPS = {'gate_pass': 'gate', 'aggregator_stop': 'aggregator', 'stable_agent_answers': 'bs',
          'answers_unchanged': 'bs', 'all_unknown': 'unknown', 'max_rounds': 'max', 'api_error': 'error'}
@@ -72,17 +75,18 @@ def dataset_section(dataset_dir):
         c = Counter(STOPS.get(r['stop_reason'], r['stop_reason']) for r in rows)
         r1 = sum(r['rounds'] == 1 for r in rows)
         exits = (f'{sum(len(d.get("exited", [])) for r in rows for d in r["debate"]) / n:.2f}'
-                 if m == 'confidence_debate' else '-')
+                 if m in DROPOUT else '-')
         cell = lambda k, applies: _pct(c[k], n) if applies else '-'
-        out.append(f'| {LABEL.get(m, m)} | {_pct(r1, n)} | {cell("gate", m == "agreement_gate")} | '
+        out.append(f'| {LABEL.get(m, m)} | {_pct(r1, n)} | {cell("gate", m in GATED)} | '
                    f'{cell("aggregator", m == "aggregator_early_stop")} | {cell("bs", True)} | '
-                   f'{cell("unknown", m == "confidence_debate")} | {_pct(c["max"], n)} | {exits} |')
-    out += ['', '- **Gate passed**: method 1 found all agents agreeing after round 1 and stopped there '
-            '(n + 1 calls). Otherwise it ran the original MADAM-RAG rounds 2-3.',
+                   f'{cell("unknown", m in DROPOUT)} | {_pct(c["max"], n)} | {exits} |')
+    out += ['', '- **Gate passed**: methods 1 and 4 found all agents agreeing after round 1 and stopped '
+            'there (n + 1 calls). Otherwise method 1 ran the original MADAM-RAG rounds 2-3 and method 4 '
+            'the confidence rounds.',
             '- **Aggregator stop**: method 2\'s aggregator said `Stop Debate: yes`.',
             '- **Baseline stop (bs)**: MADAM-RAG\'s own rule, no agent changed its answer since the previous '
             'round (method 3: `unknown` counts as an answer).',
-            '- **Agent exits**: method 3 agents that answered `unknown` and left the debate.', '']
+            '- **Agent exits**: method 3 / 4 agents that answered `unknown` and left the debate.', '']
     return out
 
 

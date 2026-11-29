@@ -13,6 +13,8 @@ Methods (one script each in strategies/):
                           stop when no agent changed its answer (bs) OR 'Stop Debate: yes'
     confidence_debate     rounds >= 2: agents keep an answer (with its reason) or say 'unknown' (= leave);
                           stop when all unknown or answers unchanged; one aggregator call at the end
+    gated_confidence_debate  round 1 + agreement gate (agree: stop); otherwise confidence_debate's
+                          rounds 2..max-rounds and one aggregator call at the end
 Needs SILICONFLOW_API_KEY (see ../../scripts/run_gating_benchmark.sh, which also loads .env).
 """
 import argparse

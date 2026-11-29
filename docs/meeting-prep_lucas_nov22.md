@@ -127,3 +127,12 @@ Takeaways
 - Aggregator early stop: biggest saving (-27% / -53%) but -5 / -6 pts accuracy. Cause: it stops after round 1 too often (TriviaQA 69%) and the round-1 answer list still has extra answers that later debate would prune (TriviaQA 1.31 answers/q vs 1.10 for MADAM-RAG; accuracy needs every predicted answer to be correct, EM does not, so EM is even slightly higher). Lost 6 TriviaQA / 5 RAMDocs questions MADAM-RAG got right, gained none. The STOP criterion "every agent's answer is valid" is likely too permissive; next step: stricter criterion (e.g. stop only if no agent gives a conflicting or extra answer) or never stop at round 1.
 - Confidence debate: best TriviaQA accuracy (+2 pts) with -12% tokens; on RAMDocs -21% tokens but -4 pts accuracy and more misinformation (23% vs 19%): agents leaving with 'unknown' (18% of questions all agents left) removes evidence the aggregator needed.
 - Caveat: with the original 128-token output limit many outputs are cut (for all methods, e.g. ~2/3 of aggregator outputs); answer lists still parse (format ok 99-100%) because the answer and decision fields come first. n = 100, so differences of 1-2 points are within noise.
+
+---
+
+Method 3 fix + method 4 (2026-11-22). Visualization now shows four methods (version 5): https://claude.ai/artifact/6L3ByB2n56zE83bbHg4nAt
+
+- Method 3 fix: an agent answers `unknown` (leaves) ONLY if its own document is irrelevant/noisy or lacks the answer. Removed "another agent's answer is better supported" and added "Other agents' answers are never a reason to answer 'unknown'". Target: the RAMDocs failure (18/100 questions where every agent left, -4 pts accuracy, more misinformation).
+- Method 4 `gated_confidence_debate`: round 1 + method 1's agreement aggregator; agree -> stop (n + 1 calls); otherwise method 3's confidence rounds 2-3 (dropout on own-document unknown), then one original aggregator at the end. Rationale: the gate had no accuracy loss in the 100 run, and confidence debate was the most accurate on TriviaQA; the confidence rounds should be cheaper than the full MADAM-RAG fallback.
+- Code: method 3 and 4 share `continue_confidence` in `shared/drivers.py`; 22 offline tests pass.
+- Running now: all 500 questions of RAMDocs and of TriviaQA, MADAM-RAG reference + methods 1-4 (`bash scripts/run_method_comparison.sh 500`), results in `results/Qwen3-8B-limit500/report.md`. Note: the 100-question results for method 3 used the old leave rule.
