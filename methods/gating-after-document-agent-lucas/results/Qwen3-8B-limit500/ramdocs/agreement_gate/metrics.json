@@ -31,6 +31,6 @@
   "mean_reasoning_tokens": 0.0,
   "total_cost_usd": 0.41244545999999976,
   "mean_cost_usd": 0.0008248909199999996,
-  "mean_query_seconds": 49.198016476503575,
-  "wall_seconds": 8232.219134457875
+  "mean_query_seconds": 49.27261496314872,
+  "wall_seconds": 8270.628176541533
 }

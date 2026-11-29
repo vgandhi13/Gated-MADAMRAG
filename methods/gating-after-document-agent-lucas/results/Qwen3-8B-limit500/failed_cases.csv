@@ -1,0 +1,3 @@
+dataset,method,id,index,failed_stage,http_status,question,error
+ramdocs,agreement_gate,ramdocs:0141,141,madam_r2/agent,451,What sport is Richard Leach associated with?,"madam_r2/agent: API error HTTP Error 451: Unknown: {""code"":20021,""message"":""It appears to contain prohibited or sensitive content. Please adjust your input and try again."",""data"":null}"
+triviaqa,gated_confidence_debate,dpql_2831,388,gconf_r2/agent,451,The collective noun for which British mammal is a 'cete'? [say “Seat”],"gconf_r2/agent: API error HTTP Error 451: Unknown: {""code"":20021,""message"":""It appears to contain prohibited or sensitive content. Please adjust your input and try again."",""data"":null}"

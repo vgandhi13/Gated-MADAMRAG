@@ -1,36 +1,34 @@
 {
   "examples": 500,
-  "accuracy": 0.73,
-  "precision": 0.7713333333333334,
-  "recall": 0.814,
-  "f1": 0.7853333333333337,
+  "accuracy": 0.732,
+  "precision": 0.7733333333333333,
+  "recall": 0.816,
+  "f1": 0.7873333333333337,
   "misinformation": 0.0,
   "format_valid": 0.998,
-  "triviaqa_em": 0.814,
-  "triviaqa_token_f1": 0.864724009846363,
-  "mean_input_tokens": 8346.168,
-  "mean_output_tokens": 1562.596,
-  "mean_total_tokens": 9908.764,
-  "mean_llm_calls": 15.102,
-  "mean_rounds": 2.654,
-  "total_input_tokens": 4173084,
-  "total_output_tokens": 781298,
-  "length_limited_calls": 2455,
+  "triviaqa_em": 0.816,
+  "triviaqa_token_f1": 0.866724009846363,
+  "mean_input_tokens": 8410.464,
+  "mean_output_tokens": 1574.154,
+  "mean_total_tokens": 9984.618,
+  "mean_llm_calls": 15.204,
+  "mean_rounds": 2.672,
+  "total_input_tokens": 4205232,
+  "total_output_tokens": 787077,
+  "length_limited_calls": 2475,
   "stop_round1_rate": 0.0,
-  "stopped_before_max_rate": 0.822,
+  "stopped_before_max_rate": 0.828,
   "stop_reasons": {
-    "stable_agent_answers": 411,
-    "max_rounds": 86,
-    "api_error": 3
+    "stable_agent_answers": 414,
+    "max_rounds": 86
   },
   "rounds_histogram": {
-    "0": 3,
     "2": 164,
-    "3": 333
+    "3": 336
   },
   "mean_reasoning_tokens": 0.0,
-  "total_cost_usd": 0.29726292,
-  "mean_cost_usd": 0.0005945258399999999,
-  "mean_query_seconds": 39.10045749421138,
-  "wall_seconds": 6527.468831023201
+  "total_cost_usd": 0.29953853999999996,
+  "mean_cost_usd": 0.00059907708,
+  "mean_query_seconds": 39.68811197545752,
+  "wall_seconds": 6863.721392028965
 }

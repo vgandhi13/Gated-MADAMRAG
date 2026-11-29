@@ -2,6 +2,7 @@
 
 Four ways to spend fewer tokens than MADAM-RAG (max 3 rounds each), plus `strategies/madam_rag.py`, the unchanged
 MADAM-RAG run through the same API, as the reference. Code ↔ diagram walkthrough:
+https://claude.ai/artifact/FPpVnXCNSAAe1KjQpiM61t 
 [Four methods, diagram + code](https://claude.ai/artifact/6L3ByB2n56zE83bbHg4nAt) (source: `docs/three_methods.html`, rebuild with `python3 docs/build_three_methods.py`).
 
 | # | Method | What changes | When it stops |

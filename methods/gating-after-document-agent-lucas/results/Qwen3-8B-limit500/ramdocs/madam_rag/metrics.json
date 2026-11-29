@@ -1,34 +1,32 @@
 {
   "examples": 500,
-  "accuracy": 0.232,
-  "precision": 0.6724238095238099,
-  "recall": 0.5600000000000002,
-  "f1": 0.5781428571428575,
+  "accuracy": 0.234,
+  "precision": 0.6744238095238099,
+  "recall": 0.5620000000000002,
+  "f1": 0.5801428571428575,
   "misinformation": 0.148,
   "format_valid": 0.998,
-  "mean_input_tokens": 11883.436,
-  "mean_output_tokens": 1896.136,
-  "mean_total_tokens": 13779.572,
-  "mean_llm_calls": 18.178,
-  "mean_rounds": 2.8,
-  "total_input_tokens": 5941718,
-  "total_output_tokens": 948068,
-  "length_limited_calls": 3736,
+  "mean_input_tokens": 11909.29,
+  "mean_output_tokens": 1900.548,
+  "mean_total_tokens": 13809.838,
+  "mean_llm_calls": 18.22,
+  "mean_rounds": 2.806,
+  "total_input_tokens": 5954645,
+  "total_output_tokens": 950274,
+  "length_limited_calls": 3748,
   "stop_round1_rate": 0.0,
   "stopped_before_max_rate": 0.422,
   "stop_reasons": {
     "stable_agent_answers": 211,
-    "max_rounds": 288,
-    "api_error": 1
+    "max_rounds": 289
   },
   "rounds_histogram": {
-    "0": 1,
     "2": 97,
-    "3": 402
+    "3": 403
   },
   "mean_reasoning_tokens": 0.0,
-  "total_cost_usd": 0.41338716000000014,
-  "mean_cost_usd": 0.0008267743200000003,
-  "mean_query_seconds": 48.902965041083284,
-  "wall_seconds": 8181.274157424923
+  "total_cost_usd": 0.4142951400000001,
+  "mean_cost_usd": 0.0008285902800000002,
+  "mean_query_seconds": 49.111567286788485,
+  "wall_seconds": 8306.191792885307
 }

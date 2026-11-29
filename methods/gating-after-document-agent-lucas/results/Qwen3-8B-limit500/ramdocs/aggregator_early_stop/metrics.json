@@ -4,33 +4,31 @@
   "precision": 0.6635571428571431,
   "recall": 0.5766666666666664,
   "f1": 0.5858809523809527,
-  "misinformation": 0.15,
+  "misinformation": 0.152,
   "format_valid": 0.996,
-  "mean_input_tokens": 10581.088,
-  "mean_output_tokens": 1677.132,
-  "mean_total_tokens": 12258.22,
-  "mean_llm_calls": 16.326,
-  "mean_rounds": 2.444,
-  "total_input_tokens": 5290544,
-  "total_output_tokens": 838566,
-  "length_limited_calls": 3259,
+  "mean_input_tokens": 10608.28,
+  "mean_output_tokens": 1681.612,
+  "mean_total_tokens": 12289.892,
+  "mean_llm_calls": 16.368,
+  "mean_rounds": 2.45,
+  "total_input_tokens": 5304140,
+  "total_output_tokens": 840806,
+  "length_limited_calls": 3266,
   "stop_round1_rate": 0.08,
-  "stopped_before_max_rate": 0.73,
+  "stopped_before_max_rate": 0.732,
   "stop_reasons": {
-    "aggregator_stop": 248,
+    "aggregator_stop": 249,
     "stable_agent_answers": 117,
-    "max_rounds": 134,
-    "api_error": 1
+    "max_rounds": 134
   },
   "rounds_histogram": {
-    "0": 1,
     "1": 40,
     "2": 195,
-    "3": 264
+    "3": 265
   },
   "mean_reasoning_tokens": 0.0,
-  "total_cost_usd": 0.36774659999999987,
-  "mean_cost_usd": 0.0007354931999999998,
-  "mean_query_seconds": 45.56214368264377,
-  "wall_seconds": 7621.237303676084
+  "total_cost_usd": 0.36869675999999985,
+  "mean_cost_usd": 0.0007373935199999997,
+  "mean_query_seconds": 45.83563039497286,
+  "wall_seconds": 7776.100724197924
 }
