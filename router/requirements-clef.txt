@@ -1,0 +1,11 @@
+# Clef-flash decision model (Qwen3.5-9B backbone + joint schema head).
+# Versions from the model card ("tested with torch 2.11 and transformers 5.10.2").
+# torch/torchvision come from the PyTorch cu128 index (see scripts/setup_clef_env.sbatch).
+torch==2.11.*
+torchvision
+transformers==5.10.2
+accelerate
+safetensors
+huggingface_hub
+pillow
+numpy
