@@ -5,9 +5,9 @@ occurs by clustering retrieved documents by similarity and assigning a single
 agent to each cluster. After document retrieval, we create an embedding for each
 document. The document embeddings are the TF-IDF weighted mean of its term
 vectors. We retrieve term vectors from static Word2Vec embeddings (IN vectors of
-GoogleNews-vectors-negative300.bin). Motivated by WinnowRAG, we use a spherical
-K-means approach to cluster the document embeddings; k is the smallest value at
-which every document's cosine similarity to its cluster centroid is >= a tunable
+GoogleNews-vectors-negative300.bin). Motivated by WinnowRAG, we use average-linkage
+agglomerative clustering on the document embeddings, merging the most similar
+clusters until their mean pairwise cosine similarity falls below a tunable
 threshold tau. Rather than assign each document its own agent, we route each set
 of clustered documents to its own debate agent. We intend for each agent to act
 as an internal investigator or debater for its cluster topic, thereby relying on
@@ -15,7 +15,7 @@ a combination of intra- and inter-agent debating to arrive at an answer. By
 dynamically reducing the number of debating agents we expect to reduce token
 consumption.
 
-This method is wired into baselines/run.py and baselines/summarize.py. The method itself still needs to be implemented.
+This method is wired into baselines/run.py and baselines/summarize.py.
 """
 from collections import Counter
 import math
@@ -27,25 +27,48 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from baselines.data import render_document  # noqa: E402,F401
-from baselines.madam_adapter import PipelineAdapter, run_original_batch  # noqa: E402,F401
+from baselines.madam_adapter import run_original_batch, run_original_debate  # noqa: E402
 
 EMBED_DIM = 300  # GoogleNews-vectors-negative300
 
 
-def load_cluster_resources(settings):
-    """Load shared resources once per run; the result is passed to run_cluster_debate.
+def load_cluster_resources(settings, documents, word2vec=None):
+    """Build one dataset's resources; the result is passed to run_cluster_debate.
 
     settings: {'similarity_threshold', 'max_clusters', 'word2vec_path', 'seed'}
     (new hyperparameters go in run.py's cluster_settings so the manifest records them).
+    documents: every document in the dataset file (not per query); repeated
+    passages count each time they occur.
+    word2vec: already-loaded vectors to reuse; loaded from word2vec_path if None.
     """
-    # TODO: KeyedVectors.load_word2vec_format(path, binary=True) -- IN vectors
-    #   - download ahead of time (nodes are offline); gensim needed in $GATED_ENV
-    # TODO: over all documents in the dataset file (not per query):
-    #   doc_freq = {term: number of documents containing it} using tokenize()
-    #   mean_embedding = mean of rawDocVec over documents with a nonzero vector
-    #     (needs word2vec/doc_freq/num_docs in resources first)
-    # TODO: return {'word2vec', 'doc_freq', 'num_docs', 'mean_embedding', 'settings'}
-    raise NotImplementedError('load_cluster_resources')
+    if word2vec is None:
+        path = settings['word2vec_path']
+        if not path or not Path(path).is_file():
+            raise ValueError(f'Word2Vec file not found: {path!r}; set --word2vec-path '
+                             'or CLUSTER_WORD2VEC_PATH')
+        from gensim.models import KeyedVectors
+        word2vec = KeyedVectors.load_word2vec_format(path, binary=True)
+    if word2vec.vector_size != EMBED_DIM:
+        raise ValueError(f'Expected {EMBED_DIM}-dimensional vectors, '
+                         f'got {word2vec.vector_size}')
+
+    doc_freq = Counter()
+    for document in documents:
+        doc_freq.update(set(tokenize(document)))
+    resources = {'word2vec': word2vec, 'doc_freq': doc_freq,
+                 'num_docs': len(documents), 'settings': settings}
+
+    total = np.zeros(EMBED_DIM)
+    embedded = 0
+    for document in documents:
+        vector = rawDocVec(document, resources)
+        if vector.any():
+            total += vector
+            embedded += 1
+    if not embedded:
+        raise ValueError('No document has a nonzero embedding')
+    resources['mean_embedding'] = total / embedded
+    return resources
 
 
 def tokenize(document):
@@ -107,93 +130,46 @@ def embedDocs(documents, resources):
     return embeddings
 
 
-KMEANS_RESTARTS = 10
-KMEANS_MAX_ITER = 100
-
-
-def _normalise_rows(matrix):
-    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
-    return np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0)
-
-
-def _kmeanspp_init(X, k, rng):
-    """Seeded k-means++ on cosine distance (1 - cos)."""
-    chosen = [int(rng.integers(len(X)))]
-    for _ in range(1, k):
-        dist = np.clip(1 - (X @ X[chosen].T).max(axis=1), 0, None)
-        dist[chosen] = 0
-        if dist.sum() > 0:
-            p = dist / dist.sum()
-        else:  # remaining points duplicate a centre: pick any unchosen one
-            p = np.ones(len(X))
-            p[chosen] = 0
-            p /= p.sum()
-        chosen.append(int(rng.choice(len(X), p=p)))
-    return X[chosen].copy()
-
-
-def sphericalKMeans(X, k, rng):
-    """One spherical k-means run on unit rows X. Returns (labels, centroids, objective)."""
-    centroids = _kmeanspp_init(X, k, rng)
-    labels = None
-    for _ in range(KMEANS_MAX_ITER):
-        sims = X @ centroids.T
-        new_labels = sims.argmax(axis=1)
-        for c in range(k):  # empty cluster: take the worst-fit point of a larger cluster
-            if not (new_labels == c).any():
-                fit = sims[np.arange(len(X)), new_labels]
-                sizes = np.bincount(new_labels, minlength=k)
-                fit[sizes[new_labels] < 2] = np.inf
-                new_labels[int(fit.argmin())] = c
-        if labels is not None and np.array_equal(new_labels, labels):
-            break
-        labels = new_labels
-        sums = np.stack([X[labels == c].sum(axis=0) for c in range(k)])
-        fresh = _normalise_rows(sums)
-        zero = ~fresh.any(axis=1)  # members cancel out: keep a member as centre
-        for c in np.flatnonzero(zero):
-            fresh[c] = X[np.flatnonzero(labels == c)[0]]
-        centroids = fresh
-    objective = float((X * centroids[labels]).sum())
-    return labels, centroids, objective
-
-
 def clusterDocs(embeddings, settings):
     """Return clusters as lists of document indices; every document in exactly one.
 
-    k-sweep: smallest k whose best (by objective) spherical k-means run gives every
-    doc cosine >= similarity_threshold with its centroid. k = n is singletons
-    (= MADAM-RAG); max_clusters caps k. All-zero (OOV) rows are extra singletons.
+    Average-linkage agglomerative clustering on cosine similarity: repeatedly merge
+    the two most similar clusters until the best pair's mean pairwise similarity is
+    below similarity_threshold. max_clusters caps the cluster count (merging
+    continues past the threshold to meet it). All-zero (OOV) rows stay singletons.
     """
-    n = len(embeddings)
-    if n == 0:
+    embeddings = np.asarray(embeddings, dtype=np.float64)
+    if len(embeddings) == 0:
         return []
-    embedded = np.flatnonzero(np.asarray(embeddings).any(axis=1))
-    singletons = [[int(i)] for i in np.flatnonzero(~np.asarray(embeddings).any(axis=1))]
-    X = np.asarray(embeddings, dtype=np.float64)[embedded]
-    m = len(X)
+    has_vector = embeddings.any(axis=1)
+    embedded = np.flatnonzero(has_vector)
+    singletons = [[int(i)] for i in np.flatnonzero(~has_vector)]
+    X = embeddings[embedded]
     tau = settings['similarity_threshold']
-    max_k = min(m, settings.get('max_clusters') or m)
-    rng = np.random.default_rng(settings.get('seed', 0))
-    labels = np.arange(m)  # singletons if the sweep is empty (m == 0)
-    for k in range(1, max_k + 1):
-        if k == m:
-            labels = np.arange(m)
+    max_clusters = settings.get('max_clusters') or len(X)
+    groups = [[i] for i in range(len(X))]
+    sums = [X[i].copy() for i in range(len(X))]
+    while len(groups) > 1:
+        best, pair = -np.inf, None
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                sim = sums[i] @ sums[j] / (len(groups[i]) * len(groups[j]))
+                if sim > best:
+                    best, pair = sim, (i, j)
+        if best < tau - 1e-9 and len(groups) <= max_clusters:
             break
-        labels, centroids, _ = max(
-            (sphericalKMeans(X, k, rng) for _ in range(KMEANS_RESTARTS)),
-            key=lambda run: run[2])
-        if (X * centroids[labels]).sum(axis=1).min() >= tau - 1e-9:
-            break
-    groups = {}
-    for local, label in enumerate(labels):
-        groups.setdefault(int(label), []).append(int(embedded[local]))
-    clusters = list(groups.values()) + singletons
+        i, j = pair
+        groups[i] += groups[j]
+        sums[i] = sums[i] + sums[j]
+        del groups[j], sums[j]
+    clusters = [[int(embedded[local]) for local in group] for group in groups] + singletons
     return sorted((sorted(c) for c in clusters), key=lambda c: c[0])
 
 
 def clusterToString(documents, cluster):
     """Render one cluster's documents as a single evidence string."""
+    if len(cluster) == 1:
+        return render_document(documents[cluster[0]])
     return '\n\n'.join(f'Document {i + 1}: {render_document(documents[j])}'
                        for i, j in enumerate(cluster))
 
@@ -208,7 +184,7 @@ def run_cluster_debate(example, backend, num_rounds, resources):
     docVectors = embedDocs(example['documents'], resources)
 
 	# get set of clusters based on document vectors
-	# iteratively try larger numbers of clusters (k = 1, 2, 3, …) with spherical k-means and stop at the first k where every document's cosine similarity to its cluster centroid is above some threshold
+	# agglomerative clustering on the document vectors
     clusters = clusterDocs(docVectors, resources['settings'])
 
 	# compile data in each cluster into evidence for a single agent to review
@@ -216,8 +192,10 @@ def run_cluster_debate(example, backend, num_rounds, resources):
 
     # run MADAM-RAG with one agent per evidence string
 	# use the same agents prompts and settings as typical MADAM RAG for now
-
-    raise NotImplementedError('run_cluster_debate')
+    cluster_documents = [{'title': '', 'text': text} for text in evidence]
+    result = run_original_debate({**example, 'documents': cluster_documents},
+                                 backend, num_rounds)
+    return {**result, 'num_agents': len(clusters), 'clusters': clusters}
 
 
 def run_cluster_batch(examples, backend, num_rounds, resources):
