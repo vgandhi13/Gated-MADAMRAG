@@ -81,10 +81,12 @@ def evaluate(args):
         'seed': args.seed,
     }
     backend = None
-    cluster_resources = None
+    cluster_resources = {}
+    word2vec = None
     for dataset in args.datasets:
         path = Path(args.dataset_path or DATASETS[dataset]).resolve()
         examples = load_examples(dataset, path)
+        all_documents = [d for e in examples for d in e['documents']]
         if args.limit:
             examples = examples[:args.limit]
         selected = [e for e in examples if e['index'] % args.num_shards == args.shard_index]
@@ -140,9 +142,11 @@ def evaluate(args):
                 raise ValueError(f'Unexpected or duplicate saved IDs in {results_path}')
             remaining = [e for e in selected if e['id'] not in set(ids)]
             print(f'{dataset}/{baseline}: {len(rows)} saved, {len(remaining)} remaining', flush=True)
-            if remaining and baseline == 'clustered_madam_rag' and cluster_resources is None:
+            if remaining and baseline == 'clustered_madam_rag' and dataset not in cluster_resources:
                 # Load before the GPU backend so a missing embedding file fails fast.
-                cluster_resources = load_cluster_resources(cluster_settings)
+                cluster_resources[dataset] = load_cluster_resources(
+                    cluster_settings, all_documents, word2vec)
+                word2vec = cluster_resources[dataset]['word2vec']
             if remaining and backend is None:
                 backend = Backend(args)
             batch_size = args.madam_batch_size if baseline in DEBATE_METHODS else args.batch_size
@@ -154,7 +158,7 @@ def evaluate(args):
                         results = run_original_batch(batch, backend, args.num_rounds)
                     elif baseline == 'clustered_madam_rag':
                         results = run_cluster_batch(batch, backend, args.num_rounds,
-                                                    cluster_resources)
+                                                    cluster_resources[dataset])
                     else:
                         prompts = [no_rag_prompt(e['question']) if baseline == 'no_rag' else
                                    rag_prompt(e['question'], e['documents']) for e in batch]
