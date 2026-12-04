@@ -1,0 +1,36 @@
+{
+  "examples": 500,
+  "accuracy": 0.748,
+  "precision": 0.7903333333333332,
+  "recall": 0.836,
+  "f1": 0.8050000000000004,
+  "misinformation": 0.0,
+  "format_valid": 1.0,
+  "triviaqa_em": 0.836,
+  "triviaqa_token_f1": 0.8821455981416959,
+  "mean_input_tokens": 5981.466,
+  "mean_output_tokens": 1153.456,
+  "mean_total_tokens": 7134.922,
+  "mean_llm_calls": 11.476,
+  "mean_rounds": 1.974,
+  "total_input_tokens": 2990733,
+  "total_output_tokens": 576728,
+  "length_limited_calls": 1731,
+  "stop_round1_rate": 0.486,
+  "stopped_before_max_rate": 0.854,
+  "stop_reasons": {
+    "gate_pass": 243,
+    "stable_agent_answers": 184,
+    "max_rounds": 73
+  },
+  "rounds_histogram": {
+    "1": 243,
+    "2": 27,
+    "3": 230
+  },
+  "mean_reasoning_tokens": 0.0,
+  "total_cost_usd": 0.21404766000000003,
+  "mean_cost_usd": 0.00042809532000000005,
+  "mean_query_seconds": 16.969463618486653,
+  "wall_seconds": 542.6576148571912
+}

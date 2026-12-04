@@ -1,0 +1,32 @@
+{
+  "config": {
+    "dataset": "triviaqa",
+    "method": "agreement_gate",
+    "kind": "gate",
+    "signal": "agreement",
+    "api_url": "http://localhost:8000/v1/chat/completions",
+    "model": "Qwen/Qwen3-8B",
+    "input_sha256": "510a977cc5c995fa9d0f507f3f542e4fec3ee3551e6b12e04094e5b62b2fce44",
+    "max_rounds": 3,
+    "max_new_tokens": 128,
+    "temperature": 0.0,
+    "enable_thinking": false,
+    "thinking_budget": null,
+    "seed": 42,
+    "limit": null,
+    "price_usd_per_million_tokens": {
+      "input": 0.06,
+      "output": 0.06
+    }
+  },
+  "sessions": [
+    {
+      "started_at": "2026-12-02T07:30:23.731267+00:00",
+      "workers": 16,
+      "max_concurrency": 64,
+      "finished_at": "2026-12-02T07:39:26.390171+00:00",
+      "wall_seconds": 542.6576148571912,
+      "queries": 500
+    }
+  ]
+}

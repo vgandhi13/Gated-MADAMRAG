@@ -1,0 +1,32 @@
+{
+  "config": {
+    "dataset": "ramdocs",
+    "method": "agreement_gate",
+    "kind": "gate",
+    "signal": "agreement",
+    "api_url": "http://localhost:8000/v1/chat/completions",
+    "model": "Qwen/Qwen3-8B",
+    "input_sha256": "c67f699c97349f00cf1bd08d1dbf8ca1d0cc38c306715c93a10a4f961dcf28b7",
+    "max_rounds": 3,
+    "max_new_tokens": 128,
+    "temperature": 0.0,
+    "enable_thinking": false,
+    "thinking_budget": null,
+    "seed": 42,
+    "limit": null,
+    "price_usd_per_million_tokens": {
+      "input": 0.06,
+      "output": 0.06
+    }
+  },
+  "sessions": [
+    {
+      "started_at": "2026-12-02T07:17:04.969386+00:00",
+      "workers": 16,
+      "max_concurrency": 64,
+      "finished_at": "2026-12-02T07:30:23.420798+00:00",
+      "wall_seconds": 798.4189371939283,
+      "queries": 500
+    }
+  ]
+}
